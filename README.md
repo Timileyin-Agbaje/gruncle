@@ -89,7 +89,11 @@ list of logins, or `*` for everyone. Ignored PRs are logged to `~/gruncle-data/e
    PR run one at a time, and a commit that newer pushes have superseded is skipped (checked before the
    review and again before posting), so rapid pushes produce one comment billing the last commit.
 3. Fetch the diff and changed files. Diffs over 60k characters are cut; Gruncle reviews the first part
-   and complains about the size.
+   and complains about the size. Whatever the diff leaves of that 60k budget goes to read-only context
+   (`src/context.ts`): first the signatures of local functions and types the changed files import, one
+   level deep (e.g. `export async function listNotes(): Promise<Note[]>`, never bodies), then the full
+   content of modified source files (20k each at most; new files are already whole in the diff). Context
+   is dropped before the diff is, and the model must still only report lines the diff adds or changes.
 4. Call the review model with the prompt in `prompts/gruncle.md`, the repo's grudges, and the diff (each
    line labeled with its new-file line number). The reply is JSON-only and validated:
    `{ summary, findings: [{ category, severity, locations: [{ file, line }], problem, grumble, fix, price }], verdict }`.
@@ -185,6 +189,7 @@ To keep the Sprite and remove only Gruncle: `gruncle unwatch --all`, then
 | `src/gateway.ts` | Finds the GitHub and model connectors in `/v1/gateway/list` by provider path |
 | `src/github.ts` | PR diff, changed files, open PRs, posting the comment |
 | `src/model.ts` | Provider detection and the two API shapes (Anthropic Messages, OpenAI-compatible) |
+| `src/context.ts` | Read-only review context: full changed files and imported signatures, within the budget |
 | `src/review.ts` | Model call, JSON validation, merge by category, fill the 5-item bill, price caps |
 | `src/format.ts` | Review JSON to the invoice comment |
 | `src/store.ts` | `state.json`, `grudges.json`, `watched.json`, `reviews.jsonl`, `events.log` in `~/gruncle-data` |

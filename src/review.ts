@@ -78,6 +78,8 @@ export interface ReviewInput {
   notes?: string[];
   /** Which model to use (default: the configured one). */
   model?: Model;
+  /** Read-only context: full changed files and imported signatures (src/context.ts). */
+  context?: string;
 }
 
 // The prompt gets its limits from here, so the prompt and the code can't disagree.
@@ -123,6 +125,7 @@ export async function review(input: ReviewInput): Promise<Review> {
   const m = input.model ?? (await model());
   const parts = [
     ...(input.notes ?? []),
+    ...(input.context ? [input.context] : []),
     "Here is the pull request diff. Each added or context line is prefixed with its line number in the new file (e.g. `L42 +`); removed lines have no number.",
     "<diff>",
     numberDiff(input.diff),
