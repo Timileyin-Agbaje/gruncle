@@ -19,6 +19,8 @@ sprite-env services create gruncle --dir /home/sprite/gruncle \
 Smoke test (on the Sprite): `npm run smoke` finds both gateway connectors, lists your GitHub
 repos, and gets a one-line reply from `REVIEW_MODEL`.
 
+`npm run review-check` reviews a hardcoded diff with three planted bugs and checks all three are found.
+
 State lives in `~/gruncle-data`.
 
 ## Pushing

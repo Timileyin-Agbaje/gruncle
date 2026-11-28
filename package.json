@@ -8,7 +8,8 @@
     "start": "tsx --env-file=.env src/server.ts",
     "typecheck": "tsc",
     "push": "tsx scripts/push.ts",
-    "smoke": "tsx --env-file=.env scripts/smoke.ts"
+    "smoke": "tsx --env-file=.env scripts/smoke.ts",
+    "review-check": "tsx --env-file=.env scripts/review-check.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
