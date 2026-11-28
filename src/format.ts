@@ -53,6 +53,21 @@ export function billFromComment(body: string): BillItem[] {
 
 const SEVERITY_MARK: Record<Severity, string> = { critical: "🔴", major: "🟠", minor: "🟡" };
 const PAID_MARK = "✅";
+const REPEAT_TAG = "<sup>repeat</sup>";
+
+/** How each category reads in the comment. */
+export const CATEGORY_LABEL: Record<Category, string> = {
+  "missing-await": "Missing await",
+  "error-handling": "Error handling",
+  secrets: "Secrets",
+  "null-access": "Null access",
+  "off-by-one": "Off-by-one",
+  injection: "Injection",
+  other: "Other",
+};
+
+/** Roadworthiness as a gauge: ▰▰▱▱▱ */
+const gauge = (n: number) => "▰".repeat(n) + "▱".repeat(5 - n);
 
 /** Closing line for the "Also spotted, not billed" list; picked by commit so it varies between PRs. */
 const UNBILLED_GRUMBLES = [
@@ -68,7 +83,8 @@ function pick<T>(xs: readonly T[], seed = ""): T {
   return xs[h % xs.length];
 }
 
-const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Prices are whole dollars: $1,900. */
+const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 /** Keep model text from breaking a table cell or the layout. */
 const cell = (s: string) => s.replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
 /** Text for inside HTML (<summary>): escape it, and turn `code` into <code>, which markdown won't do there. */
@@ -126,7 +142,8 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
   }
 
   // 1. Header, commit line, verdict, what the PR does.
-  out.push(`## Gruncle's Invoice — Roadworthiness: ${roadworthiness(r)}/5`, "");
+  const score = roadworthiness(r);
+  out.push(`## Gruncle's Invoice — Roadworthiness: ${score}/5 ${gauge(score)}`, "");
   if (head) {
     const short = (sha: string) => `\`${sha.slice(0, 7)}\``;
     out.push(
@@ -157,15 +174,16 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
         return ctx.link ? `[\`${cell(label)}\`](${ctx.link(sha, l.file, l.line)})` : `\`${cell(label)}\``;
       })
       .join(", ");
-  const item = (f: { category: string }) => (ctx.repeatCategories?.has(f.category) ? `${f.category} (repeat offense)` : f.category);
+  const label = (c: Category) => CATEGORY_LABEL[c] ?? c;
+  const repeat = (c: Category) => (ctx.repeatCategories?.has(c) ? ` ${REPEAT_TAG}` : "");
 
   // 2. The invoice: billed rows, then anything paid off since the last bill.
   if (r.findings.length || paid.length) {
     out.push("| | # | Item | Where | Price |", "|:-:|--:|---|---|--:|");
     r.findings.forEach((f, i) =>
-      out.push(`| ${SEVERITY_MARK[f.severity]} | ${i + 1} | ${cell(item(f))} | ${where(head, f.locations)} | ${usd(f.price)} |`),
+      out.push(`| ${SEVERITY_MARK[f.severity]} | ${i + 1} | **${label(f.category)}**${repeat(f.category)} | ${where(head, f.locations)} | ${usd(f.price)} |`),
     );
-    for (const p of paid) out.push(`| ${PAID_MARK} | | ~~${p.category}~~ | ~~${where(p.sha, p.locations)}~~ | ~~${usd(p.price)}~~ **PAID** |`);
+    for (const p of paid) out.push(`| ${PAID_MARK} | | ~~${label(p.category)}~~ | ~~${where(p.sha, p.locations)}~~ | ~~${usd(p.price)}~~ **PAID** |`);
     const paidOff = paid.reduce((s, p) => s + p.price, 0);
     out.push("", `**Total due: ${usd(invoiceTotal(r))}**` + (paid.length ? ` · ${usd(paidOff)} paid off since the last bill` : ""), "");
   }
@@ -173,24 +191,31 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
 
   // 3. Line items, collapsed: headline grumble visible, explanation and fix inside.
   r.findings.forEach((f, i) => {
-    out.push("<details>", `<summary><b>${i + 1}. ${inHtml(item(f))}</b> · ${inHtml(f.grumble.trim())}</summary>`, "", f.problem.trim(), "");
-    if (f.fix) out.push("```" + fenceLang(f.locations[0]?.file ?? ""), f.fix, "```", "");
-    out.push("</details>");
+    out.push(
+      "<details>",
+      `<summary>${SEVERITY_MARK[f.severity]} <b>${i + 1}. ${inHtml(label(f.category))}</b> — ${inHtml(f.grumble.trim())}</summary>`,
+      "",
+      `📍 ${where(head, f.locations)}`,
+      "",
+      `**What's wrong:** ${f.problem.trim()}`,
+      "",
+    );
+    if (f.fix) out.push("**The fix:**", "", "```" + fenceLang(f.locations[0]?.file ?? ""), f.fix, "```", "");
+    out.push("</details>", "");
   });
-  if (r.findings.length) out.push("");
 
   // 4. Also spotted, collapsed.
   if (r.alsoSpotted.length) {
     out.push("<details>", `<summary>Also spotted, not billed (${r.alsoSpotted.length})</summary>`, "");
-    for (const f of r.alsoSpotted) out.push(`- ${SEVERITY_MARK[f.severity]} ${f.category} at ${where(head, f.locations)}`);
+    for (const f of r.alsoSpotted) out.push(`- ${SEVERITY_MARK[f.severity]} **${label(f.category)}** · ${where(head, f.locations)}`);
     out.push("", pick(UNBILLED_GRUMBLES, head), "", "</details>", "");
   }
 
   // 5. The ledger, collapsed.
   const ledger = Object.entries(ctx.ledger ?? {}).sort(([a, x], [b, y]) => y.count - x.count || a.localeCompare(b));
   if (ledger.length) {
-    out.push("<details>", "<summary>Gruncle's ledger</summary>", "", "| Category | Times caught | Latest PR |", "|---|--:|--:|");
-    for (const [c, g] of ledger) out.push(`| ${c} | ${g.count} | #${g.lastPr} |`);
+    out.push("<details>", "<summary>Gruncle's ledger</summary>", "", "| Offense | Times caught | Last seen |", "|---|--:|--:|");
+    for (const [c, g] of ledger) out.push(`| ${label(c as Category)} | ${g.count} | #${g.lastPr} |`);
     out.push("", "</details>", "");
   }
 

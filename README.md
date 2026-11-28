@@ -30,13 +30,14 @@ Sprites connector gateway; there are no API keys in this repo or its environment
 
 Built to scan in about 20 lines before anything is expanded (`src/format.ts`):
 
-1. **Gruncle's Invoice — Roadworthiness: N/5**, computed from the findings, never by the model: any
+1. **Gruncle's Invoice — Roadworthiness: N/5 ▰▱▱▱▱**, computed from the findings, never by the model: any
    critical 1, more than one major 2, one major 3, only minor 4, clean 5. Then the verdict, quoted.
 2. **What you did:** one or two sentences on what the PR changes, in his voice.
-3. The invoice table: severity marker (🔴 critical, 🟠 major, 🟡 minor), category, `file:line` links,
-   price, then **Total due**.
-4. One collapsed `<details>` per line item: the one-line grumble as its summary; inside, the plain
-   explanation and a short fixed-code snippet.
+3. The invoice table: severity marker (🔴 critical, 🟠 major, 🟡 minor), category in plain words
+   ("Missing await") with a <sup>repeat</sup> tag for repeat offenses, `file:line` links, price in whole
+   dollars, then **Total due**.
+4. One collapsed `<details>` per line item: severity marker, number, category and the one-line grumble
+   as its summary; inside, the locations, **What's wrong** and **The fix** (a short code snippet).
 5. **Also spotted, not billed (N)**, collapsed.
 6. **Gruncle's ledger**, collapsed: this repo's grudge counts per category with the latest PR.
 
