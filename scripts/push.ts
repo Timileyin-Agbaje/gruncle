@@ -5,6 +5,7 @@
 //
 // Usage: tsx scripts/push.ts [--force] [owner/repo] [branch]   (run inside a git work tree)
 // --force replaces a remote branch that is not in local history (e.g. after an amend).
+// A new branch (or a forced overwrite) sends only the commits GitHub does not already have.
 import { execFileSync } from "node:child_process";
 
 const git = (...args: string[]): string => execFileSync("git", args, { encoding: "utf8" });
@@ -61,6 +62,20 @@ function parseCommit(sha: string) {
   };
 }
 
+/**
+ * Index in `local` (oldest first) of the newest commit that already exists in the GitHub repo, or -1.
+ * A commit on GitHub implies all its ancestors are there, so search from the newest end and stop at
+ * the first hit.
+ */
+async function newestOnRemote(repo: string, local: string[]): Promise<number> {
+  for (let i = local.length - 1; i >= 0; i--) {
+    const r = await gh("GET", `/repos/${repo}/git/commits/${local[i]}`);
+    if (r.status === 200) return i;
+    if (r.status !== 404 && r.status !== 422) throw new Error(`GET commit ${local[i]} -> ${r.status}: ${JSON.stringify(r.data)}`);
+  }
+  return -1;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const forceFlag = args.includes("--force");
@@ -90,8 +105,11 @@ async function main() {
     } else throw new Error(`remote ${branch} (${remoteHead}) is not in local history; use --force to overwrite`);
   }
 
-  const start = remoteHead && !force ? local.indexOf(remoteHead) + 1 : 0;
+  // Fast-forward: send what comes after the remote head. New branch or forced overwrite: send only
+  // the commits GitHub doesn't already have (e.g. a topic branch off main sends just its own commits).
+  const start = remoteHead && !force ? local.indexOf(remoteHead) + 1 : (await newestOnRemote(repo, local)) + 1;
   const todo = local.slice(start);
+  if (start > 0 && todo.length) console.log(`base ${local[start - 1].slice(0, 7)} is already on GitHub; sending ${todo.length} commit(s)`);
   if (!todo.length) return console.log(`${repo}@${branch} already at ${remoteHead}`);
 
   const uploaded = new Set<string>();

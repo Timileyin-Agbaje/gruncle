@@ -129,15 +129,29 @@ idempotent and resets a branch only if it drifted. The e2e test runs it first.
 | `npm run pr-check -- owner/repo#123` | Reviews a real PR as the service would (grudges, prices) and prints the comment; posts nothing |
 | `npm run post-review -- owner/repo#123` | Reviews a PR and posts the comment |
 | `npm run fixtures` | Builds the `gruncle-test` branches |
-| `npm run push [-- --force]` | Pushes commits to GitHub (see below) |
+| `npm run push [-- [--force] owner/repo branch]` | Pushes the current branch to GitHub (see Contributing) |
 
 ## Gateway notes
 
 - The gateway doesn't proxy git transport, and the Sprite has no git credentials. `npm run push`
   replays local commits through the GitHub Git Data API with the same tree, author, dates and message,
-  so remote SHAs match local ones. Use `--force` after amending a pushed commit.
+  so remote SHAs match local ones. A new branch sends only the commits GitHub doesn't have yet. Use
+  `--force` after amending a pushed commit.
 - The gateway rejects `...` in a URL path ("path traversal"), so GitHub's `compare/a...b` endpoint
   can't be used through it.
 - The Sprite proxy periodically holds an incoming request ~11s before it reaches the service (measured
   every ~15-20s under steady traffic). GitHub's webhook timeout is 10s, hence the catch-up.
 - GitHub secret scanning blocks pushes of real-looking provider keys; fixtures use a made-up format.
+
+## Contributing
+
+Changes land through pull requests, never by pushing to `main`, so they get reviewed (Greptile is
+enabled on this account). Keep each PR to one coherent, medium-sized change. From the Sprite:
+
+```sh
+git switch -c my-change
+# ...commit...
+npm run push -- Timileyin-Agbaje/gruncle my-change   # creates the branch on GitHub
+```
+
+then open the PR against `main` (on github.com, or through the gateway's `POST /repos/{owner}/{repo}/pulls`).
