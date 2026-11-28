@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { gateway } from "./gateway.ts";
 import { getOpenPrs, parsePrRef, type PrRef } from "./github.ts";
-import { withHold } from "./hold.ts";
+import { holdsConfirmedBy, listTasks, withHold } from "./hold.ts";
 import { reviewPullRequest } from "./pipeline.ts";
 import { knownRepos, lastReviewedSha, logEvent } from "./store.ts";
 
@@ -234,7 +234,19 @@ let lastTick = Date.now();
 setInterval(() => {
   const now = Date.now();
   if (now - lastTick > RESUME_GAP_MS) {
-    console.log(`resumed after ${((now - lastTick) / 1000).toFixed(0)}s paused`);
+    // Holds confirmed live before the pause began and still unreleased: if any, the Sprite paused
+    // while they were live. The pause began at most one tick after lastTick (+1s timer slack); a
+    // hold taken after the wake is confirmed at least RESUME_GAP_MS - RESUME_TICK_MS - 1s later, so
+    // it can't be counted.
+    const held = holdsConfirmedBy(lastTick + RESUME_TICK_MS + 1000);
+    const paused = ((now - lastTick) / 1000).toFixed(0);
+    void listTasks()
+      .then((t) => t.join(","), (err) => `error: ${err instanceof Error ? err.message : err}`)
+      .then((tasks) => {
+        const line = `resume paused=${paused}s holds_during_pause=[${held.join(",")}] tasks_now=[${tasks}]` + (held.length ? " PAUSED_DESPITE_HOLD" : "");
+        console.log(line);
+        return logEvent(line);
+      });
     catchUp("resume");
   }
   lastTick = now;
