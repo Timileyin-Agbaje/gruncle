@@ -13,7 +13,7 @@ const MUST_KEEP: readonly Category[] = ["secrets", "injection", "null-access"];
 /** Line items on the bill. One category is one line item; the rest go to "Also spotted, not billed". */
 export const MAX_LINE_ITEMS = 5;
 /** Longest fix snippet kept; the rest is cut with a marker. */
-const MAX_FIX_LINES = 8;
+const MAX_FIX_LINES = 6;
 
 /** Price range per severity, in whole dollars (matches prompts/gruncle.md). */
 export const PRICE_RANGE: Record<Severity, [number, number]> = {
@@ -70,7 +70,9 @@ export interface ReviewInput {
   notes?: string[];
 }
 
-const SYSTEM = readFileSync(new URL("../prompts/gruncle.md", import.meta.url), "utf8");
+// The prompt gets its limits from here, so the prompt and the code can't disagree.
+const SYSTEM = readFileSync(new URL("../prompts/gruncle.md", import.meta.url), "utf8").replaceAll("{{MAX_FIX_LINES}}", String(MAX_FIX_LINES));
+if (SYSTEM.includes("{{")) throw new Error("prompts/gruncle.md has an unfilled {{placeholder}}");
 
 const SCHEMA = {
   type: "object",
