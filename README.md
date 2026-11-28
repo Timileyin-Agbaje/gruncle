@@ -26,7 +26,9 @@ Diffs over 60k characters are cut; Gruncle reviews the first part and complains 
 
 `npm run post-review -- owner/repo#123` reviews a PR and posts one Gruncle comment on it.
 
-State lives in `~/gruncle-data`.
+State lives in `~/gruncle-data`: `state.json` maps each PR to the last head SHA reviewed (a SHA is never
+reviewed twice), and `grudges.json` counts past offenses per repo and category with the last PR number.
+Grudges go into the prompt; repeat offenses cost at least double.
 
 ## Pushing
 
