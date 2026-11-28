@@ -101,3 +101,33 @@ export function bigDiffNote(d: PrDiff): string | null {
     `Do not report bugs in code you cannot see.`
   );
 }
+
+export interface PrInfo {
+  headSha: string;
+  state: string;
+  htmlUrl: string;
+}
+
+export async function getPr(pr: PrRef): Promise<PrInfo> {
+  const p = await ghJson<{ head: { sha: string }; state: string; html_url: string }>(
+    `/repos/${pr.owner}/${pr.repo}/pulls/${pr.number}`,
+  );
+  return { headSha: p.head.sha, state: p.state, htmlUrl: p.html_url };
+}
+
+/** Post a PR conversation comment (PRs are issues for comments). Returns the comment URL. */
+export async function postComment(pr: PrRef, body: string): Promise<string> {
+  const path = `/repos/${pr.owner}/${pr.repo}/issues/${pr.number}/comments`;
+  const res = await gh(path, "application/vnd.github+json", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ body }),
+  });
+  if (!res.ok) throw new Error(`github: POST ${path} -> ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  return ((await res.json()) as { html_url: string }).html_url;
+}
+
+export function lineUrl(pr: PrRef, sha: string) {
+  return (file: string, line: number) =>
+    `https://github.com/${pr.owner}/${pr.repo}/blob/${sha}/${file.split("/").map(encodeURIComponent).join("/")}#L${line}`;
+}
