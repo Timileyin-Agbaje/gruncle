@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { gateway } from "./gateway.ts";
+import { model } from "./model.ts";
 import { getOpenPrs, parsePrRef, type PrRef } from "./github.ts";
 import { holdsConfirmedBy, listTasks, releaseAll, withHold } from "./hold.ts";
 import { reviewPullRequest } from "./pipeline.ts";
@@ -24,7 +25,6 @@ function requireEnv(name: string): string {
 }
 const WEBHOOK_SECRET = requireEnv("WEBHOOK_SECRET");
 const POLL_SECRET = requireEnv("POLL_SECRET");
-requireEnv("REVIEW_MODEL");
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "content-type": "application/json" });
@@ -219,10 +219,12 @@ const server = createServer((req, res) => {
 // Listen first so a request that woke the Sprite is answered at once; discovery runs alongside.
 server.listen(PORT, () => console.log(`gruncle listening on :${PORT}`));
 
-// Fail fast if either connector is missing.
+// Fail fast without a GitHub connector or a usable model, and say which model reviews.
 try {
   const gw = await gateway();
-  console.log(`gateway ok: github=${gw.github} anthropic=${gw.anthropic}`);
+  const m = await model();
+  console.log(`gateway ok: github=${gw.github} models=${Object.keys(gw.models).join(",")}`);
+  console.log(`model: ${m.provider} / ${m.model} (${m.chosenBy})`);
 } catch (err) {
   console.error(err instanceof Error ? err.message : err);
   process.exit(1);

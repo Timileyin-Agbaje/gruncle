@@ -2,10 +2,16 @@
 // connectors are matched by the provider segment in gateway_base_url's path, not display_name.
 // Gateway calls only work from inside the Sprite.
 
-const LIST_URL = "https://api.sprites.dev/v1/gateway/list";
-const PROVIDERS = ["github", "anthropic"] as const;
-export type Provider = (typeof PROVIDERS)[number];
-export type Gateway = Record<Provider, string>;
+const LIST_URL = process.env.GRUNCLE_GATEWAY_LIST_URL ?? "https://api.sprites.dev/v1/gateway/list"; // override: tests only
+/** Model connectors in auto-detection order. */
+export const MODEL_PROVIDERS = ["anthropic", "openrouter", "ollama"] as const;
+export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
+
+export interface Gateway {
+  github: string;
+  /** Connected model providers and their base URLs, in detection order. */
+  models: Partial<Record<ModelProvider, string>>;
+}
 
 let cached: Promise<Gateway> | null = null;
 
@@ -17,7 +23,15 @@ export function gateway(): Promise<Gateway> {
   return cached;
 }
 
-async function discover(): Promise<Gateway> {
+interface Connection {
+  provider?: string;
+  gateway_base_url?: string;
+  manage_url?: string;
+  request_scopes_url?: string;
+}
+
+/** Raw /v1/gateway/list. */
+export async function listConnections(): Promise<Connection[]> {
   let res: Response;
   try {
     res = await fetch(LIST_URL);
@@ -25,23 +39,40 @@ async function discover(): Promise<Gateway> {
     throw new Error(`gateway: cannot reach ${LIST_URL} (gateway calls only work inside the Sprite): ${err}`);
   }
   if (!res.ok) throw new Error(`gateway: GET ${LIST_URL} returned ${res.status}`);
-  const body = (await res.json()) as { connections?: { gateway_base_url?: string }[] };
-  const urls = (body.connections ?? []).map((c) => c.gateway_base_url).filter((u): u is string => !!u);
+  return ((await res.json()) as { connections?: Connection[] }).connections ?? [];
+}
 
-  const found: Partial<Gateway> = {};
-  const missing: Provider[] = [];
-  for (const p of PROVIDERS) {
-    const url = urls.find((u) => new URL(u).pathname.includes(`/gateway/${p}/`));
-    if (url) found[p] = url.replace(/\/+$/, "");
-    else missing.push(p);
+const baseFor = (conns: Connection[], provider: string) =>
+  conns
+    .map((c) => c.gateway_base_url)
+    .find((u) => !!u && new URL(u).pathname.includes(`/gateway/${provider}/`))
+    ?.replace(/\/+$/, "");
+
+/**
+ * Where to set up a connector. The list has no setup URLs for missing connectors, so this follows the
+ * pattern of the account's existing connector URLs (…/account/<account>/connect/<provider>).
+ */
+export function setupLink(conns: Connection[], provider: string): string {
+  const account = conns.map((c) => /\/account\/([^/]+)\//.exec(c.request_scopes_url ?? c.manage_url ?? "")?.[1]).find(Boolean);
+  return account ? `https://sprites.dev/account/${account}/connect/${provider}` : "https://sprites.dev (Account → Connectors)";
+}
+
+async function discover(): Promise<Gateway> {
+  const conns = await listConnections();
+  const github = baseFor(conns, "github");
+  const models: Partial<Record<ModelProvider, string>> = {};
+  for (const p of MODEL_PROVIDERS) {
+    const base = baseFor(conns, p);
+    if (base) models[p] = base;
   }
-  if (missing.length) {
-    throw new Error(
-      `gateway: no connector for ${missing.join(", ")} in ${LIST_URL}. ` +
-        `Set it up in the Sprites dashboard (Connectors), then restart the service.`,
-    );
-  }
-  return found as Gateway;
+  const problems = [
+    ...(github ? [] : [`no GitHub connector (set one up: ${setupLink(conns, "github")})`]),
+    ...(Object.keys(models).length
+      ? []
+      : [`no model connector: set up one of ${MODEL_PROVIDERS.map((p) => `${p} (${setupLink(conns, p)})`).join(", ")}`]),
+  ];
+  if (problems.length) throw new Error(`gateway: ${problems.join("; ")}. Then restart the service.`);
+  return { github: github!, models };
 }
 
 const RETRY_STATUSES = new Set([408, 429, 500, 502, 503, 504, 529]);
