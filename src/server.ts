@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { gateway } from "./gateway.ts";
 
 const PORT = Number(process.env.PORT ?? 8080);
 
@@ -21,6 +22,15 @@ const server = createServer((req, res) => {
     if (!res.headersSent) send(res, 500, { error: "internal error" });
   });
 });
+
+// Fail fast if either connector is missing, before accepting requests.
+try {
+  const gw = await gateway();
+  console.log(`gateway ok: github=${gw.github} anthropic=${gw.anthropic}`);
+} catch (err) {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+}
 
 server.listen(PORT, () => console.log(`gruncle listening on :${PORT}`));
 

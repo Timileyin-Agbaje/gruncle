@@ -16,6 +16,9 @@ sprite-env services create gruncle --dir /home/sprite/gruncle \
   --args --env-file=/home/sprite/gruncle/.env,src/server.ts --http-port 8080
 ```
 
+Smoke test (on the Sprite): `npm run smoke` finds both gateway connectors, lists your GitHub
+repos, and gets a one-line reply from `REVIEW_MODEL`.
+
 State lives in `~/gruncle-data`.
 
 ## Pushing
