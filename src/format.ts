@@ -153,7 +153,8 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
       "",
     );
   }
-  out.push(`> ${cell(r.verdict.trim())}`, "", `**What you did:** ${r.summary.trim().replace(/\r?\n/g, " ")}`, "");
+  // Section headings (like a summary comment's) so the eye can jump: What you did / The bill / The damage.
+  out.push(`> ${cell(r.verdict.trim())}`, "", "### What you did", "", r.summary.trim().replace(/\r?\n/g, " "), "");
 
   if (ctx.truncated) {
     const t = ctx.truncated;
@@ -178,6 +179,7 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
   const repeat = (c: Category) => (ctx.repeatCategories?.has(c) ? ` ${REPEAT_TAG}` : "");
 
   // 2. The invoice: billed rows, then anything paid off since the last bill.
+  out.push("### The bill", "");
   if (r.findings.length || paid.length) {
     out.push("| | # | Item | Where | Price |", "|:-:|--:|---|---|--:|");
     r.findings.forEach((f, i) =>
@@ -190,6 +192,7 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
   if (!r.findings.length) out.push("**No charge this time.** Don't get used to it.", "");
 
   // 3. Line items, collapsed: headline grumble visible, explanation and fix inside.
+  if (r.findings.length) out.push("### The damage", "");
   r.findings.forEach((f, i) => {
     out.push(
       "<details>",
