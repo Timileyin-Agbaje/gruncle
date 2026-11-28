@@ -42,23 +42,43 @@ export async function prepareReview(pr: PrRef, sha: string): Promise<PreparedRev
   return { review: r, body, existing, repeats };
 }
 
-/** PR+SHA pairs being reviewed right now, so two webhook deliveries can't race. */
+/** PR+SHA pairs queued or being reviewed, so two deliveries of the same commit don't both run. */
 const inFlight = new Set<string>();
+/** Per-PR queue: one review at a time per PR, so two can't both post a first comment, and an older
+ * commit's review can't finish last and overwrite a newer bill. */
+const prQueues = new Map<string, Promise<unknown>>();
+
+function oneAtATime<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const next = (prQueues.get(key) ?? Promise.resolve()).catch(() => {}).then(fn);
+  prQueues.set(key, next);
+  void next.finally(() => prQueues.get(key) === next && prQueues.delete(key)).catch(() => {});
+  return next;
+}
 
 export async function reviewPullRequest(pr: PrRef, headSha?: string): Promise<RunResult> {
   const sha = headSha ?? (await getPr(pr)).headSha;
-  const key = `${pr.owner}/${pr.repo}#${pr.number}@${sha}`.toLowerCase();
+  const prKey = `${pr.owner}/${pr.repo}#${pr.number}`.toLowerCase();
+  const key = `${prKey}@${sha}`;
   if ((await lastReviewedSha(pr)) === sha) return { status: "skipped", reason: "already reviewed this SHA", headSha: sha };
   if (inFlight.has(key)) return { status: "skipped", reason: "review already in progress", headSha: sha };
   inFlight.add(key);
   try {
-    const { review: r, body, existing, repeats } = await prepareReview(pr, sha);
-    const commentUrl = await upsertComment(pr, body, existing?.id);
-    // Record after posting, so a failed post can be retried.
-    await markReviewed(pr, sha);
-    // Unbilled bugs are still mistakes: they count toward grudges too.
-    await recordGrudges(pr, [...r.findings, ...r.alsoSpotted].map((f) => f.category));
-    return { status: existing ? "revised" : "posted", commentUrl, headSha: sha, findings: r.findings.length, total: invoiceTotal(r), repeats };
+    return await oneAtATime(prKey, async (): Promise<RunResult> => {
+      // While this waited its turn, the review ahead may have covered it, or newer commits may have landed.
+      if ((await lastReviewedSha(pr)) === sha) return { status: "skipped", reason: "already reviewed this SHA", headSha: sha };
+      const superseded = async () => (await getPr(pr)).headSha !== sha;
+      if (await superseded()) return { status: "skipped", reason: "superseded by a newer commit", headSha: sha };
+      const { review: r, body, existing, repeats } = await prepareReview(pr, sha);
+      // Checked again just before posting: a push during the review means a newer review is coming
+      // (its webhook, or the catch-up), and this bill would already be stale.
+      if (await superseded()) return { status: "skipped", reason: "superseded by a newer commit", headSha: sha };
+      const commentUrl = await upsertComment(pr, body, existing?.id);
+      // Record after posting, so a failed post can be retried.
+      await markReviewed(pr, sha);
+      // Unbilled bugs are still mistakes: they count toward grudges too.
+      await recordGrudges(pr, [...r.findings, ...r.alsoSpotted].map((f) => f.category));
+      return { status: existing ? "revised" : "posted", commentUrl, headSha: sha, findings: r.findings.length, total: invoiceTotal(r), repeats };
+    });
   } finally {
     inFlight.delete(key);
   }

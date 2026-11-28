@@ -87,9 +87,27 @@ function pick<T>(xs: readonly T[], seed = ""): T {
 const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 /** Keep model text from breaking a table cell or the layout. */
 const cell = (s: string) => s.replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
-/** Text for inside HTML (<summary>): escape it, and turn `code` into <code>, which markdown won't do there. */
+/*
+ * Model-written text is untrusted: a reviewed PR can steer it. Outside `code` spans, defuse
+ * @mentions (a zero-width space after the @, so GitHub tags nobody) and HTML (so it can't open or
+ * close <details>, hide the rest of the comment with <!--, or inject markup). Code spans are left
+ * as they are: GitHub tags nobody inside them, and `i <= n` must stay readable.
+ */
+const CODE_SPAN = /(`[^`\n]+`)/;
+const defuseMention = (s: string) => s.replace(/@(?=[A-Za-z0-9])/g, "@\u200B");
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** Model text placed in markdown. */
+const safe = (s: string) =>
+  s.split(CODE_SPAN).map((part, i) => (i % 2 ? part : defuseMention(part.replace(/</g, "&lt;")))).join("");
+/** Model text placed inside HTML (<summary>), where markdown doesn't run: escape all of it, code spans become <code>. */
 const inHtml = (s: string) =>
-  s.replace(/\r?\n/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/`([^`]+)`/g, "<code>$1</code>");
+  s
+    .replace(/\r?\n/g, " ")
+    .split(CODE_SPAN)
+    .map((part, i) => (i % 2 ? `<code>${escapeHtml(part.slice(1, -1))}</code>` : defuseMention(escapeHtml(part))))
+    .join("");
+/** A code fence longer than any run of backticks in the snippet, so the snippet can't close it. */
+const fenceFor = (code: string) => "`".repeat(Math.max(3, ...(code.match(/`+/g) ?? []).map((run) => run.length + 1)));
 
 const FENCE_LANG: Record<string, string> = {
   ts: "ts", tsx: "tsx", mts: "ts", cts: "ts", js: "js", jsx: "jsx", mjs: "js", cjs: "js", py: "python", go: "go",
@@ -154,7 +172,7 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
     );
   }
   // Section headings (like a summary comment's) so the eye can jump: What you did / The bill / The damage.
-  out.push(`> ${cell(r.verdict.trim())}`, "", "### What you did", "", r.summary.trim().replace(/\r?\n/g, " "), "");
+  out.push(`> ${cell(safe(r.verdict.trim()))}`, "", "### What you did", "", safe(r.summary.trim().replace(/\r?\n/g, " ")), "");
 
   if (ctx.truncated) {
     const t = ctx.truncated;
@@ -169,12 +187,14 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
 
   // Locations, grouped by file: `src/a.ts:23`, `:24`, `:33`.
   const where = (sha: string, locs: Location[]) =>
-    locs
-      .map((l, i) => {
-        const label = i > 0 && locs[i - 1].file === l.file ? `:${l.line}` : `${l.file}:${l.line}`;
-        return ctx.link ? `[\`${cell(label)}\`](${ctx.link(sha, l.file, l.line)})` : `\`${cell(label)}\``;
-      })
-      .join(", ");
+    !locs.length
+      ? "—"
+      : locs
+          .map((l, i) => {
+            const label = i > 0 && locs[i - 1].file === l.file ? `:${l.line}` : `${l.file}:${l.line}`;
+            return ctx.link ? `[\`${cell(label)}\`](${ctx.link(sha, l.file, l.line)})` : `\`${cell(label)}\``;
+          })
+          .join(", ");
   const label = (c: Category) => CATEGORY_LABEL[c] ?? c;
   const repeat = (c: Category) => (ctx.repeatCategories?.has(c) ? ` ${REPEAT_TAG}` : "");
 
@@ -198,12 +218,14 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
       "<details>",
       `<summary>${SEVERITY_MARK[f.severity]} <b>${i + 1}. ${inHtml(label(f.category))}</b> — ${inHtml(f.grumble.trim())}</summary>`,
       "",
-      `📍 ${where(head, f.locations)}`,
-      "",
-      `**What's wrong:** ${f.problem.trim()}`,
+      ...(f.locations.length ? [`📍 ${where(head, f.locations)}`, ""] : []),
+      `**What's wrong:** ${safe(f.problem.trim())}`,
       "",
     );
-    if (f.fix) out.push("**The fix:**", "", "```" + fenceLang(f.locations[0]?.file ?? ""), f.fix, "```", "");
+    if (f.fix) {
+      const fence = fenceFor(f.fix);
+      out.push("**The fix:**", "", fence + fenceLang(f.locations[0]?.file ?? ""), f.fix, fence, "");
+    }
     out.push("</details>", "");
   });
 

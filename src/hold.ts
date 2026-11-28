@@ -18,6 +18,23 @@ const HOLD_EXPIRE = "2m";
 
 /** Unreleased holds this process has, with when the Tasks API first confirmed each one (null: not yet). */
 const active = new Map<string, number | null>();
+/** Heartbeat renewals in flight, across all holds (awaited before a shutdown release). */
+const renewals = new Set<Promise<void>>();
+/** Set by releaseAll(): no more renewals, and withHold's own release is already done. */
+let shuttingDown = false;
+
+/**
+ * Release every hold this process has, for a clean shutdown: a hold left behind by a killed process
+ * would keep the Sprite awake until it expires. Waits for in-flight renewals first, so none can land
+ * after the DELETE and recreate a hold.
+ */
+export async function releaseAll(): Promise<void> {
+  shuttingDown = true;
+  await Promise.allSettled([...renewals]);
+  const names = [...active.keys()];
+  active.clear();
+  await Promise.allSettled(names.map((name) => call("DELETE", `/v1/tasks/${name}`)));
+}
 
 /**
  * Holds that were confirmed live at or before `t` and have not been released: if the Sprite paused
@@ -103,15 +120,17 @@ export async function withHold<T>(label: string, fn: () => Promise<T>): Promise<
   let released = false;
   let pending: Promise<void> | null = null;
   const beat = setInterval(() => {
-    if (released || pending) return;
+    if (released || pending || shuttingDown) return;
     pending = assertHold(name)
       .then((err) => {
         if (err) report(`hold ${name}: refresh failed: ${err}`);
         else confirmed();
       })
       .finally(() => {
+        if (pending) renewals.delete(pending);
         pending = null;
       });
+    renewals.add(pending);
   }, HEARTBEAT_MS);
 
   try {
@@ -120,11 +139,14 @@ export async function withHold<T>(label: string, fn: () => Promise<T>): Promise<
     released = true;
     clearInterval(beat);
     await pending;
-    const everHeld = active.get(name) !== null;
-    active.delete(name);
-    const r = await call("DELETE", `/v1/tasks/${name}`).catch((e) => ({ status: 0, text: String(e) }));
-    // 404 after a confirmed hold means it vanished while its work was still running.
-    if (r.status === 404 && everHeld) report(`hold ${name}: was gone before release (expired or dropped)`);
-    else if (r.status !== 204 && r.status !== 200 && r.status !== 404) report(`hold ${name}: release failed: ${r.status} ${r.text.trim()}`);
+    // During shutdown releaseAll() has already released it (no return here: it would replace fn's result).
+    if (!shuttingDown) {
+      const everHeld = active.get(name) !== null;
+      active.delete(name);
+      const r = await call("DELETE", `/v1/tasks/${name}`).catch((e) => ({ status: 0, text: String(e) }));
+      // 404 after a confirmed hold means it vanished while its work was still running.
+      if (r.status === 404 && everHeld) report(`hold ${name}: was gone before release (expired or dropped)`);
+      else if (r.status !== 204 && r.status !== 200 && r.status !== 404) report(`hold ${name}: release failed: ${r.status} ${r.text.trim()}`);
+    }
   }
 }
