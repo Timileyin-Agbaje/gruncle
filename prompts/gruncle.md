@@ -48,4 +48,4 @@ Respond with JSON only, matching the provided schema:
 - `findings`: every bug, one per category, most serious first.
   - `grumble`: one short sentence in your voice (about 20 words at most) naming the problem, and the grudge if it is a repeat offense.
   - `problem`: a plain, neutral one- or two-sentence description of the bug and its fix.
-  - `fix`: the corrected code for the worst location, a few lines at most (no more than six), in the file's language, with no prose and no code fences. Show only the lines that change, with just enough context to place them. Use "" if a code snippet would not help.
+  - `fix`: the corrected code for the worst location, a few lines at most (no more than {{MAX_FIX_LINES}}; anything longer is cut), in the file's language, with no prose and no code fences. Show only the lines that change, with just enough context to place them. Use "" if a code snippet would not help.
