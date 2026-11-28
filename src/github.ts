@@ -197,3 +197,12 @@ export async function githubApi<T = any>(method: string, path: string, body?: un
   }
   return { status: res.status, data: data as T };
 }
+
+/** A file's content at a commit, or null if it doesn't exist there (or isn't a file). */
+export async function getFileAt(pr: PrRef, path: string, sha: string): Promise<string | null> {
+  const enc = path.split("/").map(encodeURIComponent).join("/");
+  const res = await gh(`/repos/${pr.owner}/${pr.repo}/contents/${enc}?ref=${sha}`, "application/vnd.github.raw");
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`github: GET contents ${path}@${sha.slice(0, 7)} -> ${res.status}`);
+  return await res.text();
+}
