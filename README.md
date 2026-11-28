@@ -30,6 +30,16 @@ One comment per PR: when new commits arrive, Gruncle edits his existing comment 
 for the new head commit instead of posting another one. Gateway calls that are safe to repeat are
 retried on network errors, 429 and 5xx.
 
+### Sprite holds
+
+Background work (every review, every catch-up) runs inside a Sprite task hold (`src/hold.ts`, the
+[Tasks API](https://docs.fly.io/sprites/keeping-sprites-running)) so the Sprite doesn't pause mid-review.
+A hold taken right as the Sprite wakes was not always honored (a review on 2026-11-28 paused 390s with
+its hold in place), so each hold is re-asserted every 10s with a 2-minute expiry (the documented heartbeat
+pattern: a crashed process frees the Sprite within 2 minutes). Hold names get a random suffix so two
+reviews of the same commit never release each other's hold, and each Tasks API call uses a fresh
+socket connection, because pooled connections went stale across a pause.
+
 ### Catch-up for lost webhooks
 
 GitHub gives up on a webhook delivery after 10s and never retries. Deliveries are lost when the Sprite
@@ -104,7 +114,10 @@ Webhook on each repo to review: URL `https://gruncle-b622f.sprites.app/webhook`,
   into the prompt; repeat offenses are labeled on the invoice and cost double.
   Prices are clamped in code to the severity's range (critical $150–400, major $60–150, minor $15–60),
   times 2 for a repeat offense, however many times it has happened.
-- `events.log`: one line per catch-up run (time, reason, PRs found, PRs reviewed).
+- `events.log`: one line per catch-up run (time, reason, PRs found, PRs reviewed); one line per detected
+  pause (`resume paused=Ns holds_during_pause=[...] tasks_now=[...]`, flagged `PAUSED_DESPITE_HOLD` if
+  the Sprite paused while this process held a task); and any Sprite hold that fails to create, refresh or
+  release, or vanishes before release.
 
 ## Test
 
