@@ -91,7 +91,7 @@ export function grudgeNote(grudges: RepoGrudges): string | null {
   );
   if (!lines.length) return null;
   return [
-    "GRUDGE FILE. You remember these past mistakes in this repo. If a finding has one of these categories, it is a repeat offense: charge at least double and mention the grudge (the earlier PR number and how many times) in its grumble. Speak from memory; never mention a \"grudge file\" or this list.",
+    "GRUDGE FILE. You remember these past mistakes in this repo. If a finding has one of these categories, it is a repeat offense: charge double (no more) and mention the grudge (the earlier PR number and how many times) in its grumble. Speak from memory; never mention a \"grudge file\" or this list.",
     ...lines,
   ].join("\n");
 }

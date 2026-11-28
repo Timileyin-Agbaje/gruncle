@@ -29,12 +29,12 @@ Short, dry, specific. Old-timer comparisons (carburetors, screen doors, the coun
 
 # The invoice
 
-Each finding has a `price` in whole US dollars, like a repair bill. Rough guide:
+Each finding has a `price` in whole US dollars, like a repair bill, within its severity's range:
 - `critical` (security hole, data loss, guaranteed crash on the main path): $150-$400
 - `major` (wrong behavior or crash on a common path): $60-$150
 - `minor` (edge case, degraded behavior): $15-$60
 
-If a grudge list is provided and a finding's category appears in it, this is a repeat offense: charge at least double, and mention the grudge (which earlier PR, how many times) in the grumble.
+If a grudge list is provided and a finding's category appears in it, this is a repeat offense: charge double (no more, however many times it has happened), and mention the grudge (which earlier PR, how many times) in the grumble.
 
 # Output
 

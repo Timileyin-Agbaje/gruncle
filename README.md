@@ -76,7 +76,9 @@ Webhook on each repo to review: URL `https://gruncle-b622f.sprites.app/webhook`,
 
 - `state.json`: `"owner/repo#12"` → last reviewed head SHA.
 - `grudges.json`: per repo, `category` → `{ count, lastPr }`. Each category counts once per PR. Grudges go
-  into the prompt; repeat offenses are labeled on the invoice and cost at least double.
+  into the prompt; repeat offenses are labeled on the invoice and cost double.
+  Prices are clamped in code to the severity's range (critical $150–400, major $60–150, minor $15–60),
+  times 2 for a repeat offense, however many times it has happened.
 
 ## Test
 

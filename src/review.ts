@@ -12,6 +12,30 @@ export type Severity = (typeof SEVERITIES)[number];
 const ALWAYS_KEEP: ReadonlySet<Category> = new Set(["secrets", "null-access", "injection"]);
 const MAX_FINDINGS = 5;
 
+/** Price range per severity, in whole dollars (matches prompts/gruncle.md). */
+export const PRICE_RANGE: Record<Severity, [number, number]> = {
+  critical: [150, 400],
+  major: [60, 150],
+  minor: [15, 60],
+};
+/** A repeat offense costs this many times the normal range, never more. */
+export const REPEAT_MULTIPLIER = 2;
+
+/**
+ * Keep prices on the rate card: clamp each to its severity's range, or to the range times
+ * REPEAT_MULTIPLIER for a repeat offense. The model picks the price; this caps it.
+ */
+export function enforcePrices(r: Review, repeatCategories: ReadonlySet<string>): Review {
+  return {
+    ...r,
+    findings: r.findings.map((f) => {
+      const m = repeatCategories.has(f.category) ? REPEAT_MULTIPLIER : 1;
+      const [lo, hi] = PRICE_RANGE[f.severity];
+      return { ...f, price: Math.min(Math.max(f.price, lo * m), hi * m) };
+    }),
+  };
+}
+
 export interface Finding {
   file: string;
   line: number;

@@ -3,7 +3,7 @@
 // and update the grudges.
 import { COMMENT_MARKER, formatComment, invoiceTotal, shaFromComment } from "./format.ts";
 import { bigDiffNote, findComment, getPr, getPrDiff, lineUrl, upsertComment, type PrRef } from "./github.ts";
-import { review } from "./review.ts";
+import { enforcePrices, review } from "./review.ts";
 import { getGrudges, grudgeNote, lastReviewedSha, markReviewed, priorGrudges, recordGrudges } from "./store.ts";
 
 export type RunResult =
@@ -23,9 +23,10 @@ export async function reviewPullRequest(pr: PrRef, headSha?: string): Promise<Ru
     const d = await getPrDiff(pr);
     const grudges = priorGrudges(await getGrudges(pr), pr);
     const notes = [grudgeNote(grudges), bigDiffNote(d)].filter((n): n is string => !!n);
-    const r = await review({ diff: d.diff, notes });
+    const raw = await review({ diff: d.diff, notes });
+    const repeats = [...new Set(raw.findings.map((f) => f.category).filter((c) => c in grudges))];
+    const r = enforcePrices(raw, new Set(repeats));
     const existing = await findComment(pr, COMMENT_MARKER);
-    const repeats = [...new Set(r.findings.map((f) => f.category).filter((c) => c in grudges))];
     const body = formatComment(r, {
       headSha: sha,
       revisedFrom: existing ? shaFromComment(existing.body) : undefined,
