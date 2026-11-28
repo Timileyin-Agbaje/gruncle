@@ -57,7 +57,7 @@ added=""
 for k in WEBHOOK_SECRET POLL_SECRET; do
   grep -q "^$k=." "$ENV_FILE" || { echo "$k=$(openssl rand -hex 32)" >> "$ENV_FILE"; added="$added $k"; }
 done
-ok "Secrets" "${added:+created$added in }${added:-kept existing }$ENV_FILE"
+if [ -n "$added" ]; then ok "Secrets" "created$added in $ENV_FILE"; else ok "Secrets" "kept the existing ones in $ENV_FILE"; fi
 
 # 5. Connectors: GitHub plus at least one model connector.
 CHECK="$(cd "$HOME_DIR" && node --input-type=module -e '
