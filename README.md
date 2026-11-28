@@ -25,16 +25,36 @@ One comment per PR: when new commits arrive, Gruncle edits his existing comment 
 for the new head commit instead of posting another one. Gateway calls that are safe to repeat are
 retried on network errors, 429 and 5xx.
 
-GitHub gives up on a webhook delivery after 10s and never retries, and the Sprite proxy sometimes holds
-a request ~11s before it reaches the service, so some deliveries are lost. The service catches up at
-startup and every minute while awake: open PRs in repos it has reviewed before whose head SHA is new
-get reviewed.
+### Catch-up for lost webhooks
+
+GitHub gives up on a webhook delivery after 10s and never retries. Deliveries are lost when the Sprite
+is asleep (waking takes longer than GitHub waits) and occasionally when the Sprite proxy holds a request
+~11s. A paused Sprite resumes rather than restarts, and pauses again ~30s after its last request, so a
+catch-up runs on every trigger that can follow a wake:
+
+| Reason | When |
+|---|---|
+| `startup` | the process starts |
+| `request` | any incoming HTTP request (any path, even a bad signature), at most once per 20s |
+| `resume` | a 5s timer sees more than 15s pass between ticks: the Sprite was paused |
+| `interval` | every minute while awake |
+
+A catch-up reviews open PRs, in repos Gruncle has reviewed before, whose head SHA is not reviewed yet.
+It holds a Sprite task until those reviews have posted, then releases it, and appends one line to
+`~/gruncle-data/events.log`:
+
+```
+2026-11-28T11:32:06.308Z catch-up reason=resume open=2 found=1 [owner/repo#19@e74ffa6] reviewed=1 [owner/repo#19@e74ffa6 posted] took=9.4s
+```
+
+The webhook handler replies 202 as soon as the signature checks out, before parsing the event, and the
+server listens before gateway discovery finishes, so a request that wakes the Sprite is answered at once.
 
 ## Layout
 
 | File | What it does |
 |---|---|
-| `src/server.ts` | HTTP service: `POST /webhook`, `POST /poll`, `GET /health`, reconcile loop |
+| `src/server.ts` | HTTP service: `POST /webhook`, `POST /poll`, `GET /health`, catch-up |
 | `src/gateway.ts` | Finds the GitHub and Anthropic base URLs in `/v1/gateway/list` by provider path |
 | `src/github.ts` | PR diff, changed files, open PRs, posting the comment |
 | `src/review.ts` | Model call, JSON validation, 5-finding cap (secrets, null-access, injection always kept) |
@@ -65,7 +85,7 @@ Webhook on each repo to review: URL `https://gruncle-b622f.sprites.app/webhook`,
 
 ## Endpoints
 
-- `POST /webhook`: see above. Bad signature → 401; other events and actions → 202, ignored.
+- `POST /webhook`: see above. Bad signature → 401; any validly signed delivery → 202 at once, then filtered.
 - `POST /poll`: manual fallback. `Authorization: Bearer <POLL_SECRET>`, body `{"pr": "owner/repo#12"}`
   or `{"repo": "owner/repo"}` (all open PRs). Already-reviewed SHAs are skipped.
 - `GET /health`
@@ -79,6 +99,7 @@ Webhook on each repo to review: URL `https://gruncle-b622f.sprites.app/webhook`,
   into the prompt; repeat offenses are labeled on the invoice and cost double.
   Prices are clamped in code to the severity's range (critical $150–400, major $60–150, minor $15–60),
   times 2 for a repeat offense, however many times it has happened.
+- `events.log`: one line per catch-up run (time, reason, PRs found, PRs reviewed).
 
 ## Test
 
@@ -113,5 +134,5 @@ idempotent and resets a branch only if it drifted. The e2e test runs it first.
 - The gateway rejects `...` in a URL path ("path traversal"), so GitHub's `compare/a...b` endpoint
   can't be used through it.
 - The Sprite proxy periodically holds an incoming request ~11s before it reaches the service (measured
-  every ~15-20s under steady traffic). GitHub's webhook timeout is 10s, hence the catch-up loop.
+  every ~15-20s under steady traffic). GitHub's webhook timeout is 10s, hence the catch-up.
 - GitHub secret scanning blocks pushes of real-looking provider keys; fixtures use a made-up format.

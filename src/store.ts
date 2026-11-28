@@ -1,8 +1,9 @@
 // Persistent state in ~/gruncle-data (the Sprite's disk persists across sleeps).
 //   state.json:   { "owner/repo#12": "<last reviewed head SHA>" }
 //   grudges.json: { "owner/repo": { "missing-await": { "count": 2, "lastPr": 7 } } }
+//   events.log:   one line per catch-up run (time, reason, PRs found, PRs reviewed)
 // Writes are atomic (temp file + rename) and serialized within this process.
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { PrRef } from "./github.ts";
@@ -94,4 +95,16 @@ export function grudgeNote(grudges: RepoGrudges): string | null {
     "GRUDGE FILE. You remember these past mistakes in this repo. If a finding has one of these categories, it is a repeat offense: charge double (no more) and mention the grudge (the earlier PR number and how many times) in its grumble. Speak from memory; never mention a \"grudge file\" or this list.",
     ...lines,
   ].join("\n");
+}
+
+const EVENTS = join(DATA_DIR, "events.log");
+
+/** Append one line to ~/gruncle-data/events.log (prefixed with an ISO timestamp). Never throws. */
+export async function logEvent(line: string): Promise<void> {
+  try {
+    await mkdir(DATA_DIR, { recursive: true });
+    await appendFile(EVENTS, `${new Date().toISOString()} ${line}\n`);
+  } catch (err) {
+    console.error(`store: cannot write ${EVENTS}: ${err}`);
+  }
 }

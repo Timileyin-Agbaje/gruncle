@@ -4,12 +4,15 @@ import { gateway } from "./gateway.ts";
 import { getOpenPrs, parsePrRef, type PrRef } from "./github.ts";
 import { withHold } from "./hold.ts";
 import { reviewPullRequest } from "./pipeline.ts";
-import { knownRepos, lastReviewedSha } from "./store.ts";
+import { knownRepos, lastReviewedSha, logEvent } from "./store.ts";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const MAX_BODY = 10 * 1024 * 1024; // GitHub caps webhook payloads at 25 MB; PR events are far smaller.
 const REVIEW_ACTIONS = new Set(["opened", "reopened", "synchronize"]);
-const RECONCILE_EVERY_MS = 60 * 1000;
+const CATCH_UP_EVERY_MS = 60_000; // while awake
+const REQUEST_CATCH_UP_DEBOUNCE_MS = 20_000; // request-triggered catch-ups: at most one per 20s
+const RESUME_TICK_MS = 5_000; // a tick this late means the Sprite was paused and has resumed
+const RESUME_GAP_MS = 15_000;
 
 function requireEnv(name: string): string {
   const v = process.env[name];
@@ -71,25 +74,74 @@ function reviewInBackground(pr: PrRef, headSha?: string): void {
 }
 
 /**
- * GitHub gives up on a webhook delivery after 10s and never retries. The Sprite proxy sometimes holds
- * a request ~11s before it reaches this server (measured: the request arrives 11.1s late and is
- * answered in 0ms), so some deliveries are lost. Catch up: for every repo Gruncle has reviewed before,
- * review open PRs whose head SHA is new. Runs at startup and every minute while the service is up.
+ * Catch-up: review open PRs, in repos Gruncle has reviewed before, whose head SHA is not reviewed yet.
+ *
+ * Why: GitHub gives up on a webhook after 10s and never retries. Deliveries are lost when the Sprite
+ * is asleep (waking takes longer than GitHub waits) and occasionally when the Sprite proxy holds a
+ * request ~11s. A paused Sprite resumes rather than restarts, so a startup-only catch-up never runs,
+ * and it pauses again ~30s after the last request, before a 1-minute timer fires. So a catch-up runs:
+ *   - "startup":  when the process starts
+ *   - "request":  on every incoming HTTP request (any path, any outcome), at most once per 20s
+ *   - "resume":   when a 5s timer sees more than 15s pass between ticks (the Sprite was paused)
+ *   - "interval": every minute while awake
+ * Each run holds a Sprite task until its reviews finish, and logs one line to events.log.
  */
-async function reconcile(): Promise<void> {
+type CatchUpReason = "startup" | "request" | "resume" | "interval";
+let catchUpRunning = false;
+let lastRequestCatchUp = 0;
+
+function catchUp(reason: CatchUpReason): void {
+  if (reason === "request") {
+    if (Date.now() - lastRequestCatchUp < REQUEST_CATCH_UP_DEBOUNCE_MS) return;
+    lastRequestCatchUp = Date.now();
+  }
+  if (catchUpRunning) return; // the running one covers it
+  catchUpRunning = true;
+  const started = Date.now();
+  withHold(`gruncle-catchup-${reason}-${started}`, () => runCatchUp(reason, started))
+    .catch((err) => logEvent(`catch-up reason=${reason} error=${JSON.stringify(err instanceof Error ? err.message : String(err))}`))
+    .finally(() => {
+      catchUpRunning = false;
+    });
+}
+
+async function runCatchUp(reason: CatchUpReason, started: number): Promise<void> {
+  const found: (PrRef & { headSha: string })[] = [];
+  const errors: string[] = [];
+  let open = 0;
   for (const full of await knownRepos()) {
     const [owner, repo] = full.split("/");
     try {
-      for (const pr of await getOpenPrs(owner, repo)) {
-        if ((await lastReviewedSha(pr)) !== pr.headSha) {
-          console.log(`reconcile: ${full}#${pr.number}@${pr.headSha.slice(0, 7)} not reviewed yet`);
-          reviewInBackground(pr, pr.headSha);
-        }
-      }
+      const prs = await getOpenPrs(owner, repo);
+      open += prs.length;
+      for (const pr of prs) if ((await lastReviewedSha(pr)) !== pr.headSha) found.push(pr);
     } catch (err) {
-      console.error(`reconcile ${full} failed:`, err instanceof Error ? err.message : err);
+      errors.push(`${full}: ${err instanceof Error ? err.message : err}`);
     }
   }
+  // Review inside this hold, so the Sprite stays awake until every review has posted.
+  const results = await Promise.allSettled(found.map((pr) => reviewPullRequest(pr, pr.headSha)));
+  const label = (pr: PrRef & { headSha: string }) => `${pr.owner}/${pr.repo}#${pr.number}@${pr.headSha.slice(0, 7)}`;
+  const reviewed: string[] = [];
+  const other: string[] = [];
+  results.forEach((r, i) => {
+    const pr = found[i];
+    if (r.status === "rejected") other.push(`${label(pr)} failed: ${r.reason instanceof Error ? r.reason.message : r.reason}`);
+    else if (r.value.status === "skipped") other.push(`${label(pr)} skipped: ${r.value.reason}`);
+    else {
+      reviewed.push(`${label(pr)} ${r.value.status}`);
+      console.log(`review ${label(pr)}: ${r.value.status} ${r.value.findings} findings, $${r.value.total} (catch-up) ${r.value.commentUrl}`);
+    }
+  });
+  const list = (xs: string[]) => (xs.length ? ` [${xs.join(", ")}]` : "");
+  const line =
+    `catch-up reason=${reason} open=${open} found=${found.length}${list(found.map(label))} ` +
+    `reviewed=${reviewed.length}${list(reviewed)}` +
+    (other.length ? ` other=${other.length}${list(other)}` : "") +
+    (errors.length ? ` errors=${errors.length}${list(errors)}` : "") +
+    ` took=${((Date.now() - started) / 1000).toFixed(1)}s`;
+  if (found.length || errors.length) console.log(line);
+  await logEvent(line);
 }
 
 async function handleWebhook(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -97,28 +149,26 @@ async function handleWebhook(req: IncomingMessage, res: ServerResponse): Promise
   if (!validSignature(body, req.headers["x-hub-signature-256"] as string | undefined)) {
     return send(res, 401, { error: "bad signature" });
   }
+  // Reply before any further work: GitHub waits only 10s, and a waking Sprite uses up most of that.
+  send(res, 202, { accepted: true });
   const event = req.headers["x-github-event"];
-  if (event === "ping") return send(res, 200, { ok: true, pong: true });
-  if (event !== "pull_request") return send(res, 202, { ignored: `event ${event}` });
+  if (event !== "pull_request") return; // ping and others: nothing to do
 
   let payload: {
     action?: string;
     number?: number;
-    pull_request?: { head?: { sha?: string }; state?: string };
+    pull_request?: { head?: { sha?: string } };
     repository?: { name?: string; owner?: { login?: string } };
   };
   try {
     payload = JSON.parse(body.toString("utf8"));
   } catch {
-    return send(res, 400, { error: "invalid JSON" });
+    return console.error("webhook: signed body is not JSON");
   }
   const { action, number, pull_request: p, repository: repo } = payload;
-  if (!action || !REVIEW_ACTIONS.has(action)) return send(res, 202, { ignored: `action ${action}` });
-  if (!number || !repo?.name || !repo.owner?.login || !p?.head?.sha) return send(res, 400, { error: "missing PR fields" });
-
-  const pr = { owner: repo.owner.login, repo: repo.name, number };
-  send(res, 202, { accepted: `${pr.owner}/${pr.repo}#${number}`, action });
-  reviewInBackground(pr, p.head.sha);
+  if (!action || !REVIEW_ACTIONS.has(action)) return;
+  if (!number || !repo?.name || !repo.owner?.login || !p?.head?.sha) return console.error("webhook: PR event missing fields");
+  reviewInBackground({ owner: repo.owner.login, repo: repo.name, number }, p.head.sha);
 }
 
 /**
@@ -158,13 +208,18 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 }
 
 const server = createServer((req, res) => {
+  // Any request means the Sprite is awake (it may have just woken): look for missed PRs.
+  catchUp("request");
   handle(req, res).catch((err) => {
     console.error("request failed:", err instanceof Error ? err.message : err);
     if (!res.headersSent) send(res, 500, { error: "internal error" });
   });
 });
 
-// Fail fast if either connector is missing, before accepting requests.
+// Listen first so a request that woke the Sprite is answered at once; discovery runs alongside.
+server.listen(PORT, () => console.log(`gruncle listening on :${PORT}`));
+
+// Fail fast if either connector is missing.
 try {
   const gw = await gateway();
   console.log(`gateway ok: github=${gw.github} anthropic=${gw.anthropic}`);
@@ -173,12 +228,17 @@ try {
   process.exit(1);
 }
 
-server.listen(PORT, () => {
-  console.log(`gruncle listening on :${PORT}`);
-  const runReconcile = () => reconcile().catch((err) => console.error("reconcile failed:", err));
-  setTimeout(runReconcile, 5_000).unref();
-  setInterval(runReconcile, RECONCILE_EVERY_MS).unref();
-});
+catchUp("startup");
+setInterval(() => catchUp("interval"), CATCH_UP_EVERY_MS).unref();
+let lastTick = Date.now();
+setInterval(() => {
+  const now = Date.now();
+  if (now - lastTick > RESUME_GAP_MS) {
+    console.log(`resumed after ${((now - lastTick) / 1000).toFixed(0)}s paused`);
+    catchUp("resume");
+  }
+  lastTick = now;
+}, RESUME_TICK_MS).unref();
 
 // Exit cleanly on SIGTERM/SIGINT (Sprite sleep or `services stop`) so the service is
 // recorded as stopped, not failed, and the proxy can start it again on the next request.
