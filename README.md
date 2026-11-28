@@ -26,6 +26,18 @@ Diffs over 60k characters are cut; Gruncle reviews the first part and complains 
 
 `npm run post-review -- owner/repo#123` reviews a PR and posts one Gruncle comment on it.
 
+## Endpoints
+
+- `POST /webhook`: GitHub `pull_request` events (opened, reopened, synchronize). The
+  `X-Hub-Signature-256` header is checked against `WEBHOOK_SECRET`; the reply is 202 straight away and
+  the review runs in the background inside a Sprite task hold (`src/hold.ts`), released when done.
+- `POST /poll`: manual fallback. `Authorization: Bearer <POLL_SECRET>`, body `{"pr": "owner/repo#12"}`
+  or `{"repo": "owner/repo"}` (all open PRs). Already-reviewed SHAs are skipped.
+- `GET /health`
+
+Webhook setup: content type `application/json`, secret = `WEBHOOK_SECRET`, events: Pull requests,
+URL `https://gruncle-b622f.sprites.app/webhook`.
+
 State lives in `~/gruncle-data`: `state.json` maps each PR to the last head SHA reviewed (a SHA is never
 reviewed twice), and `grudges.json` counts past offenses per repo and category with the last PR number.
 Grudges go into the prompt; repeat offenses cost at least double.
