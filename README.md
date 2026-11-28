@@ -7,6 +7,36 @@ is at the bottom, and repeat offenses cost more. He remembers past mistakes per 
 Runs as a service on the `gruncle` Fly.io Sprite. Every GitHub and Anthropic call goes through the
 Sprites connector gateway; there are no API keys in this repo or its environment.
 
+## Adopt your own Gruncle
+
+You need a Fly.io account with the `sprite` CLI, and two connectors on your account
+(sprites.dev → Connectors): GitHub, and one model provider (Anthropic, OpenRouter or Ollama).
+
+```sh
+sprite create --skip-console gruncle && sprite use gruncle
+sprite config update --url-auth public
+sprite exec -- bash -c "curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash"
+```
+
+The install prints a ✓/✗ checklist with the exact fix for anything missing. Then point him at a repo
+you own:
+
+```sh
+sprite exec -- gruncle watch <owner/repo>
+```
+
+### The `gruncle` command
+
+| Command | What it does |
+|---|---|
+| `gruncle watch <owner/repo>` | Adds the `pull_request` webhook through the GitHub connector, then reviews the repo's open PRs |
+| `gruncle unwatch <owner/repo>` / `--all` | Removes the webhook; the catch-up stops looking at the repo |
+| `gruncle status` | Service, model, watched repos, recent reviews with scores and tokens, live Sprite holds |
+| `gruncle review <owner/repo#N>` | Dry run: prints the comment it would post; `--post` posts it |
+| `gruncle ledger <owner/repo>` / `gruncle forgive <owner/repo>` | Show / clear a repo's grudges |
+| `gruncle doctor` | Connectors, service, public URL, and each watched repo's latest webhook deliveries, with what any failure means |
+| `gruncle update` | Pulls the latest Gruncle and restarts the service |
+
 ## How a review runs
 
 1. GitHub sends a `pull_request` event (opened, reopened, synchronize) to `POST /webhook`. The signature
@@ -112,6 +142,8 @@ OpenAI-compatible APIs, Gruncle asks for a JSON schema, falls back to JSON mode,
 
 | File | What it does |
 |---|---|
+| `install.sh` | Installer: code, dependencies, secrets, connector check, service, CLI, public URL |
+| `src/cli.ts`, `bin/gruncle` | The `gruncle` command |
 | `src/server.ts` | HTTP service: `POST /webhook`, `POST /poll`, `GET /health`, catch-up |
 | `src/gateway.ts` | Finds the GitHub and Anthropic base URLs in `/v1/gateway/list` by provider path |
 | `src/github.ts` | PR diff, changed files, open PRs, posting the comment |

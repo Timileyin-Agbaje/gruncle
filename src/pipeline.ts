@@ -1,10 +1,10 @@
 // One review run: fetch the PR, skip if this head SHA was already reviewed, review with the grudge
 // list, post the comment (or revise Gruncle's existing one: one comment per PR), then record the SHA
 // and update the grudges.
-import { billFromComment, COMMENT_MARKER, formatComment, invoiceTotal, shaFromComment } from "./format.ts";
+import { billFromComment, COMMENT_MARKER, formatComment, invoiceTotal, roadworthiness, shaFromComment } from "./format.ts";
 import { bigDiffNote, findComment, getPr, getPrDiff, lineLink, upsertComment, type ExistingComment, type PrRef } from "./github.ts";
 import { enforcePrices, review, type Review } from "./review.ts";
-import { getGrudges, grudgeNote, lastReviewedSha, markReviewed, priorGrudges, recordGrudges, withReview } from "./store.ts";
+import { getGrudges, grudgeNote, lastReviewedSha, logReview, markReviewed, priorGrudges, recordGrudges, withReview } from "./store.ts";
 
 export type RunResult =
   | { status: "skipped"; reason: string; headSha: string }
@@ -68,6 +68,7 @@ export async function reviewPullRequest(pr: PrRef, headSha?: string): Promise<Ru
       if ((await lastReviewedSha(pr)) === sha) return { status: "skipped", reason: "already reviewed this SHA", headSha: sha };
       const superseded = async () => (await getPr(pr)).headSha !== sha;
       if (await superseded()) return { status: "skipped", reason: "superseded by a newer commit", headSha: sha };
+      const started = Date.now();
       const { review: r, body, existing, repeats } = await prepareReview(pr, sha);
       // Checked again just before posting: a push during the review means a newer review is coming
       // (its webhook, or the catch-up), and this bill would already be stale.
@@ -77,6 +78,21 @@ export async function reviewPullRequest(pr: PrRef, headSha?: string): Promise<Ru
       await markReviewed(pr, sha);
       // Unbilled bugs are still mistakes: they count toward grudges too.
       await recordGrudges(pr, [...r.findings, ...r.alsoSpotted].map((f) => f.category));
+      await logReview({
+        at: new Date().toISOString(),
+        pr: prKey,
+        sha,
+        status: existing ? "revised" : "posted",
+        score: roadworthiness(r),
+        findings: r.findings.length + r.alsoSpotted.length,
+        total: invoiceTotal(r),
+        provider: r.usage?.provider,
+        model: r.usage?.model,
+        inputTokens: r.usage?.inputTokens,
+        outputTokens: r.usage?.outputTokens,
+        seconds: Math.round((Date.now() - started) / 100) / 10,
+        url: commentUrl,
+      });
       return { status: existing ? "revised" : "posted", commentUrl, headSha: sha, findings: r.findings.length, total: invoiceTotal(r), repeats };
     });
   } finally {

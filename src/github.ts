@@ -157,3 +157,19 @@ export async function getOpenPrs(owner: string, repo: string): Promise<(PrRef & 
   const prs = await ghJson<{ number: number; head: { sha: string } }[]>(`/repos/${owner}/${repo}/pulls?state=open&per_page=100`);
   return prs.map((p) => ({ owner, repo, number: p.number, headSha: p.head.sha }));
 }
+
+/** Any GitHub REST call through the gateway (for the CLI: webhooks, deliveries, repo checks). */
+export async function githubApi<T = any>(method: string, path: string, body?: unknown): Promise<{ status: number; data: T }> {
+  const res = await gh(path, "application/vnd.github+json", {
+    method,
+    ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+  });
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+  return { status: res.status, data: data as T };
+}

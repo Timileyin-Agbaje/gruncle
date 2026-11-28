@@ -5,7 +5,7 @@ import { model } from "./model.ts";
 import { getOpenPrs, parsePrRef, type PrRef } from "./github.ts";
 import { holdsConfirmedBy, listTasks, releaseAll, withHold } from "./hold.ts";
 import { reviewPullRequest } from "./pipeline.ts";
-import { knownRepos, lastReviewedSha, logEvent } from "./store.ts";
+import { catchUpRepos, lastReviewedSha, logEvent } from "./store.ts";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const MAX_BODY = 10 * 1024 * 1024; // GitHub caps webhook payloads at 25 MB; PR events are far smaller.
@@ -109,7 +109,7 @@ async function runCatchUp(reason: CatchUpReason, started: number): Promise<void>
   const found: (PrRef & { headSha: string })[] = [];
   const errors: string[] = [];
   let open = 0;
-  for (const full of await knownRepos()) {
+  for (const full of await catchUpRepos()) {
     const [owner, repo] = full.split("/");
     try {
       const prs = await getOpenPrs(owner, repo);
