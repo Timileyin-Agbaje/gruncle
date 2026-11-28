@@ -1,18 +1,35 @@
-// Turn a Review into one markdown PR comment with an itemized invoice. The total is computed here,
-// never taken from the model.
-import type { Finding, Location, Review } from "./review.ts";
+// Turn a Review into one markdown PR comment, laid out to scan at a glance: a header with a
+// roadworthiness score, the verdict, what the PR does, the invoice table, then collapsed details.
+// Scores and totals are computed here, never taken from the model.
+import type { Category, Location, Review, Severity } from "./review.ts";
+import type { RepoGrudges } from "./store.ts";
+
+/** One row of a bill, as remembered in the comment so a revision can mark fixed items PAID. */
+export interface BillItem {
+  category: Category;
+  severity: Severity;
+  locations: Location[];
+  price: number;
+  /** Commit the locations refer to. */
+  sha: string;
+  paid?: boolean;
+}
 
 export interface FormatContext {
-  /** Builds a link to a file line in the PR head, if known. */
-  lineUrl?: (file: string, line: number) => string;
+  /** Link to a line of a file at a commit, if known. */
+  link?: (sha: string, file: string, line: number) => string;
   /** Set when the diff was cut by the size limit. */
   truncated?: { reviewedChars: number; totalChars: number; skippedFiles: number; totalFiles: number };
-  /** Categories that are repeat offenses (from the grudge file), for the invoice label. */
+  /** Categories that are repeat offenses (from the grudges), for the invoice label. */
   repeatCategories?: Set<string>;
-  /** Hidden marker so a comment can be traced back to the commit it reviewed. */
+  /** Commit this review is for. */
   headSha?: string;
   /** Head SHA of the earlier review this comment replaces, when the PR got new commits. */
   revisedFrom?: string;
+  /** The earlier comment's bill, so items fixed since can be marked PAID. */
+  previousBill?: BillItem[];
+  /** This repo's grudges including this review, for the ledger. */
+  ledger?: RepoGrudges;
 }
 
 export const COMMENT_MARKER = "<!-- gruncle -->";
@@ -22,10 +39,20 @@ export function shaFromComment(body: string): string | undefined {
   return /<!-- gruncle:sha=([0-9a-f]{7,40}) -->/.exec(body)?.[1];
 }
 
-const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-/** Keep model text from breaking a table cell or the layout. */
-const cell = (s: string) => s.replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
-const quote = (s: string) => s.trim().split(/\r?\n/).map((l) => `> ${l}`).join("\n");
+/** The bill recorded in an earlier Gruncle comment ([] for comments from before bills were recorded). */
+export function billFromComment(body: string): BillItem[] {
+  const m = /<!-- gruncle:bill=([A-Za-z0-9+/=]+) -->/.exec(body);
+  if (!m) return [];
+  try {
+    const items = JSON.parse(Buffer.from(m[1], "base64").toString("utf8"));
+    return Array.isArray(items) ? (items as BillItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+const SEVERITY_MARK: Record<Severity, string> = { critical: "🔴", major: "🟠", minor: "🟡" };
+const PAID_MARK = "✅";
 
 /** Closing line for the "Also spotted, not billed" list; picked by commit so it varies between PRs. */
 const UNBILLED_GRUMBLES = [
@@ -41,24 +68,75 @@ function pick<T>(xs: readonly T[], seed = ""): T {
   return xs[h % xs.length];
 }
 
+const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Keep model text from breaking a table cell or the layout. */
+const cell = (s: string) => s.replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
+/** Text for inside HTML (<summary>): escape it, and turn `code` into <code>, which markdown won't do there. */
+const inHtml = (s: string) =>
+  s.replace(/\r?\n/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/`([^`]+)`/g, "<code>$1</code>");
+
+const FENCE_LANG: Record<string, string> = {
+  ts: "ts", tsx: "tsx", mts: "ts", cts: "ts", js: "js", jsx: "jsx", mjs: "js", cjs: "js", py: "python", go: "go",
+  rb: "ruby", rs: "rust", java: "java", kt: "kotlin", cs: "csharp", php: "php", sh: "bash", sql: "sql", swift: "swift",
+};
+const fenceLang = (file: string) => FENCE_LANG[file.split(".").pop()?.toLowerCase() ?? ""] ?? "";
+
 export function invoiceTotal(r: Review): number {
   return r.findings.reduce((sum, f) => sum + f.price, 0);
 }
 
+/**
+ * Roadworthiness out of 5, from every finding (billed or not), never from the model: any critical = 1,
+ * more than one major = 2, one major = 3, only minor = 4, clean = 5.
+ */
+export function roadworthiness(r: Review): number {
+  const all = [...r.findings, ...r.alsoSpotted];
+  const count = (s: Severity) => all.filter((f) => f.severity === s).length;
+  if (count("critical")) return 1;
+  if (count("major") > 1) return 2;
+  if (count("major") === 1) return 3;
+  if (count("minor")) return 4;
+  return 5;
+}
+
+/**
+ * Items from the previous bill that are fixed now: their category no longer shows up anywhere in this
+ * review (billed or also spotted). Items already PAID stay PAID unless the bug is back.
+ */
+export function paidItems(previous: BillItem[], r: Review): BillItem[] {
+  const present = new Set([...r.findings, ...r.alsoSpotted].map((f) => f.category));
+  return previous.filter((b) => !present.has(b.category)).map((b) => ({ ...b, paid: true }));
+}
+
+/** The bill this comment records: what it charges now, plus what has been paid off. */
+export function billFor(r: Review, headSha: string, paid: BillItem[]): BillItem[] {
+  return [
+    ...r.findings.map((f): BillItem => ({ category: f.category, severity: f.severity, locations: f.locations, price: f.price, sha: headSha })),
+    ...paid,
+  ];
+}
+
 export function formatComment(r: Review, ctx: FormatContext = {}): string {
+  const head = ctx.headSha ?? "";
+  const paid = paidItems(ctx.previousBill ?? [], r);
   const out: string[] = [COMMENT_MARKER];
-  if (ctx.headSha) out.push(`<!-- gruncle:sha=${ctx.headSha} -->`);
-  out.push("## Gruncle's Invoice", "");
-  if (ctx.headSha) {
+  if (head) {
+    out.push(`<!-- gruncle:sha=${head} -->`);
+    out.push(`<!-- gruncle:bill=${Buffer.from(JSON.stringify(billFor(r, head, paid))).toString("base64")} -->`);
+  }
+
+  // 1. Header, commit line, verdict, what the PR does.
+  out.push(`## Gruncle's Invoice — Roadworthiness: ${roadworthiness(r)}/5`, "");
+  if (head) {
     const short = (sha: string) => `\`${sha.slice(0, 7)}\``;
     out.push(
-      ctx.revisedFrom && ctx.revisedFrom !== ctx.headSha
-        ? `<sub>Revised for commit ${short(ctx.headSha)}. Replaces the bill for ${short(ctx.revisedFrom)}; anything fixed since is off the books.</sub>`
-        : `<sub>For commit ${short(ctx.headSha)}.</sub>`,
+      ctx.revisedFrom && ctx.revisedFrom !== head
+        ? `<sub>Revised for commit ${short(head)}. Replaces the bill for ${short(ctx.revisedFrom)}; anything fixed since is off the books.</sub>`
+        : `<sub>For commit ${short(head)}.</sub>`,
       "",
     );
   }
-  out.push(quote(r.opener), "");
+  out.push(`> ${cell(r.verdict.trim())}`, "", `**What you did:** ${r.summary.trim().replace(/\r?\n/g, " ")}`, "");
 
   if (ctx.truncated) {
     const t = ctx.truncated;
@@ -71,32 +149,74 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
     );
   }
 
-  const at = (l: Location) => {
-    const label = `${l.file}:${l.line}`;
-    return ctx.lineUrl ? `[\`${cell(label)}\`](${ctx.lineUrl(l.file, l.line)})` : `\`${cell(label)}\``;
-  };
-  const where = (f: Finding) => f.locations.map(at).join(", ");
-  const item = (f: Finding) => (ctx.repeatCategories?.has(f.category) ? `${f.category} (repeat offense)` : f.category);
+  // Locations, grouped by file: `src/a.ts:23`, `:24`, `:33`.
+  const where = (sha: string, locs: Location[]) =>
+    locs
+      .map((l, i) => {
+        const label = i > 0 && locs[i - 1].file === l.file ? `:${l.line}` : `${l.file}:${l.line}`;
+        return ctx.link ? `[\`${cell(label)}\`](${ctx.link(sha, l.file, l.line)})` : `\`${cell(label)}\``;
+      })
+      .join(", ");
+  const item = (f: { category: string }) => (ctx.repeatCategories?.has(f.category) ? `${f.category} (repeat offense)` : f.category);
 
-  if (r.findings.length === 0) {
-    out.push("**No charge this time.** Don't get used to it.", "");
-  } else {
-    out.push("| # | Item | Where | Severity | Price |", "|---:|---|---|---|---:|");
-    r.findings.forEach((f, i) => out.push(`| ${i + 1} | ${cell(item(f))} | ${where(f)} | ${f.severity} | ${usd(f.price)} |`));
-    out.push(`| | | | **Total due** | **${usd(invoiceTotal(r))}** |`, "");
-
-    out.push("### Line items", "");
-    r.findings.forEach((f, i) => {
-      out.push(`**${i + 1}. ${item(f)}** at ${where(f)}`, "", f.grumble.trim(), "", `<sub>${cell(f.problem)}</sub>`, "");
-    });
+  // 2. The invoice: billed rows, then anything paid off since the last bill.
+  if (r.findings.length || paid.length) {
+    out.push("| | # | Item | Where | Price |", "|:-:|--:|---|---|--:|");
+    r.findings.forEach((f, i) =>
+      out.push(`| ${SEVERITY_MARK[f.severity]} | ${i + 1} | ${cell(item(f))} | ${where(head, f.locations)} | ${usd(f.price)} |`),
+    );
+    for (const p of paid) out.push(`| ${PAID_MARK} | | ~~${p.category}~~ | ~~${where(p.sha, p.locations)}~~ | ~~${usd(p.price)}~~ **PAID** |`);
+    const paidOff = paid.reduce((s, p) => s + p.price, 0);
+    out.push("", `**Total due: ${usd(invoiceTotal(r))}**` + (paid.length ? ` · ${usd(paidOff)} paid off since the last bill` : ""), "");
   }
+  if (!r.findings.length) out.push("**No charge this time.** Don't get used to it.", "");
 
+  // 3. Line items, collapsed: headline grumble visible, explanation and fix inside.
+  r.findings.forEach((f, i) => {
+    out.push("<details>", `<summary><b>${i + 1}. ${inHtml(item(f))}</b> · ${inHtml(f.grumble.trim())}</summary>`, "", f.problem.trim(), "");
+    if (f.fix) out.push("```" + fenceLang(f.locations[0]?.file ?? ""), f.fix, "```", "");
+    out.push("</details>");
+  });
+  if (r.findings.length) out.push("");
+
+  // 4. Also spotted, collapsed.
   if (r.alsoSpotted.length) {
-    out.push("### Also spotted, not billed", "");
-    for (const f of r.alsoSpotted) out.push(`- ${f.category} at ${where(f)}`);
-    out.push("", pick(UNBILLED_GRUMBLES, ctx.headSha), "");
+    out.push("<details>", `<summary>Also spotted, not billed (${r.alsoSpotted.length})</summary>`, "");
+    for (const f of r.alsoSpotted) out.push(`- ${SEVERITY_MARK[f.severity]} ${f.category} at ${where(head, f.locations)}`);
+    out.push("", pick(UNBILLED_GRUMBLES, head), "", "</details>", "");
   }
 
-  out.push("---", "", `**Verdict:** ${r.verdict.trim()}`, "", "<sub>Payment accepted in fixed bugs. Gruncle is an automated reviewer; he means well.</sub>");
+  // 5. The ledger, collapsed.
+  const ledger = Object.entries(ctx.ledger ?? {}).sort(([a, x], [b, y]) => y.count - x.count || a.localeCompare(b));
+  if (ledger.length) {
+    out.push("<details>", "<summary>Gruncle's ledger</summary>", "", "| Category | Times caught | Latest PR |", "|---|--:|--:|");
+    for (const [c, g] of ledger) out.push(`| ${c} | ${g.count} | #${g.lastPr} |`);
+    out.push("", "</details>", "");
+  }
+
+  out.push("---", "", "<sub>Payment accepted in fixed bugs. Gruncle is an automated reviewer; he means well.</sub>");
   return out.join("\n");
+}
+
+/**
+ * Lines a reader sees before expanding anything: rendered, non-blank lines outside <details> bodies
+ * (each collapsed block counts as its one summary line). Hidden comments and table separators don't count.
+ */
+export function visibleLines(body: string): number {
+  let n = 0;
+  let depth = 0;
+  for (const raw of body.split("\n")) {
+    const line = raw.trim();
+    if (line === "<details>") {
+      depth++;
+      continue;
+    }
+    if (line === "</details>") {
+      depth--;
+      continue;
+    }
+    if (line.startsWith("<summary>") && depth === 1) n++;
+    else if (depth === 0 && line && !line.startsWith("<!--") && !/^\|[-:| ]+\|$/.test(line)) n++;
+  }
+  return n;
 }

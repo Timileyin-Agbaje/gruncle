@@ -23,8 +23,26 @@ Sprites connector gateway; there are no API keys in this repo or its environment
    then the rest by severity. Anything that doesn't fit is listed under "Also spotted, not billed"
    (category and links only), never dropped. Duplicate categories are merged in code as a backstop.
    Prices are clamped to the severity's range, doubled for a repeat offense.
-6. Format one markdown comment (invoice total computed in code) and post it.
+6. Format one markdown comment (see below; scores and totals computed in code) and post it.
 7. Record the SHA and update the grudges (billed and unbilled categories both count).
+
+### The comment
+
+Built to scan in about 20 lines before anything is expanded (`src/format.ts`):
+
+1. **Gruncle's Invoice — Roadworthiness: N/5**, computed from the findings, never by the model: any
+   critical 1, more than one major 2, one major 3, only minor 4, clean 5. Then the verdict, quoted.
+2. **What you did:** one or two sentences on what the PR changes, in his voice.
+3. The invoice table: severity marker (🔴 critical, 🟠 major, 🟡 minor), category, `file:line` links,
+   price, then **Total due**.
+4. One collapsed `<details>` per line item: the one-line grumble as its summary; inside, the plain
+   explanation and a short fixed-code snippet.
+5. **Also spotted, not billed (N)**, collapsed.
+6. **Gruncle's ledger**, collapsed: this repo's grudge counts per category with the latest PR.
+
+The comment carries its bill in a hidden HTML comment. On a revision, a category from the previous
+bill that no longer shows up stays on the invoice struck through as **PAID** (✅) and drops out of the
+total; if the bug comes back it is billed again.
 
 One comment per PR: when new commits arrive, Gruncle edits his existing comment into a revised invoice
 for the new head commit instead of posting another one. Gateway calls that are safe to repeat are

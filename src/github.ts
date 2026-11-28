@@ -96,7 +96,7 @@ export function bigDiffNote(d: PrDiff): string | null {
   return (
     `NOTE: This pull request is too big. Its diff is ${kb(d.totalChars)} characters and you are only seeing ` +
     `the first ${kb(d.diff.length)}.${skipped} Review what you can see, and complain about the size of the PR ` +
-    `in the opener (one or two sentences: big diffs hide bugs and nobody can review them properly). ` +
+    `in the verdict (big diffs hide bugs and nobody can review them properly). ` +
     `Do not report bugs in code you cannot see.`
   );
 }
@@ -147,8 +147,9 @@ export async function upsertComment(pr: PrRef, body: string, existingId?: number
   return ((await res.json()) as { html_url: string }).html_url;
 }
 
-export function lineUrl(pr: PrRef, sha: string) {
-  return (file: string, line: number) =>
+/** Link builder for lines of files in this PR's repo, at any commit. */
+export function lineLink(pr: PrRef) {
+  return (sha: string, file: string, line: number) =>
     `https://github.com/${pr.owner}/${pr.repo}/blob/${sha}/${file.split("/").map(encodeURIComponent).join("/")}#L${line}`;
 }
 

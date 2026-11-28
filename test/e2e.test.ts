@@ -74,17 +74,16 @@ async function reviewBranch(branch: string) {
   return { number: pr.number, comment };
 }
 
-/** Invoice rows: "| 1 | missing-await (repeat offense) | ..." -> category and repeat flag. */
+/** Billed invoice rows: "| 🟠 | 1 | missing-await (repeat offense) | ..." -> category and repeat flag. */
 function invoiceItems(comment: string) {
-  return [...comment.matchAll(/^\| \d+ \| ([a-z-]+)( \(repeat offense\))? \|/gm)].map((m) => ({ category: m[1], repeat: !!m[2] }));
+  return [...comment.matchAll(/^\| \S+ \| \d+ \| ([a-z-]+)( \(repeat offense\))? \|/gmu)].map((m) => ({ category: m[1], repeat: !!m[2] }));
 }
 
-/** The grumble paragraph(s) under each "**N. category...**" line item, keyed by category. */
+/** The line item for a category: its <details> block (headline grumble and explanation). */
 function grumbles(comment: string, category: string): string {
-  const section = comment.split("### Line items")[1] ?? "";
-  return section
-    .split(/^\*\*\d+\. /m)
-    .filter((s) => s.startsWith(category))
+  return comment
+    .split("<details>")
+    .filter((block) => new RegExp(`^\\s*<summary><b>\\d+\\. ${category}\\b`).test(block))
     .join("\n");
 }
 

@@ -85,15 +85,24 @@ export function priorGrudges(all: RepoGrudges, pr: PrRef): Record<string, PriorG
   return out;
 }
 
-/** Count each category once per PR; re-reviews of the same PR don't add to the count. */
+/**
+ * A repo's grudges after a review of PR `prNumber` that found `categories`. Each category counts once
+ * per PR; re-reviews of the same PR don't add to the count. Pure: used to record grudges and to show
+ * the ledger the review is about to produce.
+ */
+export function withReview(repo: RepoGrudges, prNumber: number, categories: Iterable<string>): RepoGrudges {
+  const out = { ...repo };
+  for (const c of new Set(categories)) {
+    const g = out[c];
+    if (!g) out[c] = { count: 1, lastPr: prNumber };
+    else if (g.lastPr !== prNumber) out[c] = { count: g.count + 1, lastPr: prNumber };
+  }
+  return out;
+}
+
 export function recordGrudges(pr: PrRef, categories: Iterable<string>): Promise<void> {
   return update<Record<string, RepoGrudges>>(GRUDGES, (all) => {
-    const repo = (all[repoKey(pr)] ??= {});
-    for (const c of new Set(categories)) {
-      const g = repo[c];
-      if (!g) repo[c] = { count: 1, lastPr: pr.number };
-      else if (g.lastPr !== pr.number) repo[c] = { count: g.count + 1, lastPr: pr.number };
-    }
+    all[repoKey(pr)] = withReview(all[repoKey(pr)] ?? {}, pr.number, categories);
   });
 }
 

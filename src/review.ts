@@ -12,6 +12,8 @@ export type Severity = (typeof SEVERITIES)[number];
 const MUST_KEEP: readonly Category[] = ["secrets", "injection", "null-access"];
 /** Line items on the bill. One category is one line item; the rest go to "Also spotted, not billed". */
 export const MAX_LINE_ITEMS = 5;
+/** Longest fix snippet kept; the rest is cut with a marker. */
+const MAX_FIX_LINES = 8;
 
 /** Price range per severity, in whole dollars (matches prompts/gruncle.md). */
 export const PRICE_RANGE: Record<Severity, [number, number]> = {
@@ -47,11 +49,15 @@ export interface Finding {
   severity: Severity;
   locations: Location[];
   problem: string;
+  /** One sentence in Gruncle's voice: the line item's headline. */
   grumble: string;
+  /** Corrected code, a few lines at most (MAX_FIX_LINES); "" when no snippet makes sense. */
+  fix: string;
   price: number;
 }
 export interface Review {
-  opener: string;
+  /** "What you did": what the PR changes, in Gruncle's voice. */
+  summary: string;
   /** Billed line items, at most MAX_LINE_ITEMS. */
   findings: Finding[];
   /** Real bugs that did not fit on the bill. Listed, never silently dropped. */
@@ -69,16 +75,16 @@ const SYSTEM = readFileSync(new URL("../prompts/gruncle.md", import.meta.url), "
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["opener", "findings", "verdict"],
+  required: ["summary", "findings", "verdict"],
   properties: {
-    opener: { type: "string" },
+    summary: { type: "string" },
     verdict: { type: "string" },
     findings: {
       type: "array",
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["category", "severity", "locations", "problem", "grumble", "price"],
+        required: ["category", "severity", "locations", "problem", "grumble", "fix", "price"],
         properties: {
           locations: {
             type: "array",
@@ -93,6 +99,7 @@ const SCHEMA = {
           category: { type: "string", enum: [...CATEGORIES] },
           problem: { type: "string" },
           grumble: { type: "string" },
+          fix: { type: "string" },
           price: { type: "integer" },
         },
       },
@@ -161,7 +168,14 @@ export function numberDiff(diff: string): string {
     .join("\n");
 }
 
-type Draft = { opener: string; findings: Finding[]; verdict: string };
+type Draft = { summary: string; findings: Finding[]; verdict: string };
+
+/** Trim a fix snippet: drop stray code fences and blank edges, cap at MAX_FIX_LINES. */
+function cleanFix(v: unknown): string {
+  if (typeof v !== "string") return "";
+  const lines = v.replace(/^\s*```[\w-]*\n?|\n?```\s*$/g, "").replace(/^\n+|\s+$/g, "").split("\n");
+  return lines.length > MAX_FIX_LINES ? [...lines.slice(0, MAX_FIX_LINES), "// …"].join("\n") : lines.join("\n");
+}
 
 function validate(raw: unknown): Draft {
   const fail = (why: string): never => {
@@ -189,10 +203,11 @@ function validate(raw: unknown): Draft {
       locations,
       problem: str(o.problem, `findings[${i}].problem`),
       grumble: str(o.grumble, `findings[${i}].grumble`),
+      fix: cleanFix(o.fix),
       price: o.price as number,
     };
   });
-  return { opener: str(r.opener, "opener"), findings, verdict: str(r.verdict, "verdict") };
+  return { summary: str(r.summary, "summary"), findings, verdict: str(r.verdict, "verdict") };
 }
 
 const severityRank = (f: Finding) => SEVERITIES.indexOf(f.severity);
@@ -229,5 +244,5 @@ function fillBill(d: Draft): Review {
   const order = [...d.findings].sort((a, b) => mustKeep(a) - mustKeep(b) || severityRank(a) - severityRank(b));
   const billed = order.slice(0, MAX_LINE_ITEMS).sort((a, b) => severityRank(a) - severityRank(b) || mustKeep(a) - mustKeep(b));
   const alsoSpotted = order.slice(MAX_LINE_ITEMS).sort((a, b) => severityRank(a) - severityRank(b));
-  return { opener: d.opener, findings: billed, alsoSpotted, verdict: d.verdict };
+  return { summary: d.summary, findings: billed, alsoSpotted, verdict: d.verdict };
 }
