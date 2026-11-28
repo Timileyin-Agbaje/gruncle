@@ -91,6 +91,23 @@ It holds a Sprite task until those reviews have posted, then releases it, and ap
 The webhook handler replies 202 as soon as the signature checks out, before parsing the event, and the
 server listens before gateway discovery finishes, so a request that wakes the Sprite is answered at once.
 
+## Model providers
+
+Gruncle reviews with whichever model connector the Sprite has, found in `/v1/gateway/list` by the
+provider in `gateway_base_url`, in this order:
+
+| Provider | API shape | Default model |
+|---|---|---|
+| `anthropic` | Anthropic Messages, JSON schema enforced by the API | `claude-sonnet-5-5` |
+| `openrouter` | OpenAI-compatible chat completions | newest `anthropic/claude-sonnet*` in the account's model list |
+| `ollama` | OpenAI-compatible chat completions | strongest coding model in the account's list (qwen3-coder, deepseek-v3, kimi-k2, …) |
+
+`REVIEW_PROVIDER` picks a provider when several are connected; `REVIEW_MODEL` overrides the model.
+The startup log says which is in use (`model: anthropic / claude-sonnet-5-5 (default)`). On the
+OpenAI-compatible APIs, Gruncle asks for a JSON schema, falls back to JSON mode, then to plain output
+(remembering what the endpoint accepts), and strips code fences; the same validation and retries apply.
+`npm run review-check` runs the planted-bug check through every connected provider, side by side.
+
 ## Layout
 
 | File | What it does |
@@ -98,6 +115,7 @@ server listens before gateway discovery finishes, so a request that wakes the Sp
 | `src/server.ts` | HTTP service: `POST /webhook`, `POST /poll`, `GET /health`, catch-up |
 | `src/gateway.ts` | Finds the GitHub and Anthropic base URLs in `/v1/gateway/list` by provider path |
 | `src/github.ts` | PR diff, changed files, open PRs, posting the comment |
+| `src/model.ts` | Provider detection and the two API shapes (Anthropic Messages, OpenAI-compatible) |
 | `src/review.ts` | Model call, JSON validation, merge by category, fill the 5-item bill, price caps |
 | `src/format.ts` | Review JSON to the invoice comment |
 | `src/store.ts` | `state.json` and `grudges.json` in `~/gruncle-data` |
@@ -111,7 +129,7 @@ server listens before gateway discovery finishes, so a request that wakes the Sp
 
 ```sh
 npm install
-# .env (gitignored): REVIEW_MODEL, WEBHOOK_SECRET, POLL_SECRET (secrets from `openssl rand -hex 32`)
+# .env (gitignored): WEBHOOK_SECRET, POLL_SECRET (from `openssl rand -hex 32`); optional REVIEW_PROVIDER, REVIEW_MODEL
 sprite-env services create gruncle --dir /home/sprite/gruncle \
   --cmd /home/sprite/gruncle/node_modules/.bin/tsx \
   --args --env-file=/home/sprite/gruncle/.env,src/server.ts --http-port 8080

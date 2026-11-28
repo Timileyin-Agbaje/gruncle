@@ -1,6 +1,6 @@
 // Ask the model for a review of a diff. JSON-only output (structured outputs), then validated here.
 import { readFileSync } from "node:fs";
-import { fetchRetry, gateway } from "./gateway.ts";
+import { model, parseModelJson, type Model } from "./model.ts";
 
 export const CATEGORIES = [
   "missing-await", "error-handling", "secrets", "null-access", "off-by-one", "injection", "other",
@@ -55,7 +55,15 @@ export interface Finding {
   fix: string;
   price: number;
 }
+export interface ReviewUsage {
+  provider: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+}
 export interface Review {
+  /** Which model wrote it and what it cost, when known. */
+  usage?: ReviewUsage;
   /** "What you did": what the PR changes, in Gruncle's voice. */
   summary: string;
   /** Billed line items, at most MAX_LINE_ITEMS. */
@@ -68,6 +76,8 @@ export interface ReviewInput {
   diff: string;
   /** Extra context for the model, e.g. "diff was truncated" or the grudge list. */
   notes?: string[];
+  /** Which model to use (default: the configured one). */
+  model?: Model;
 }
 
 // The prompt gets its limits from here, so the prompt and the code can't disagree.
@@ -110,10 +120,7 @@ const SCHEMA = {
 } as const;
 
 export async function review(input: ReviewInput): Promise<Review> {
-  const model = process.env.REVIEW_MODEL;
-  if (!model) throw new Error("REVIEW_MODEL is not set");
-  const { anthropic } = await gateway();
-
+  const m = input.model ?? (await model());
   const parts = [
     ...(input.notes ?? []),
     "Here is the pull request diff. Each added or context line is prefixed with its line number in the new file (e.g. `L42 +`); removed lines have no number.",
@@ -121,34 +128,20 @@ export async function review(input: ReviewInput): Promise<Review> {
     numberDiff(input.diff),
     "</diff>",
   ];
-  // A model call has no side effects, so it is safe to retry.
-  const res = await fetchRetry(`${anthropic}/v1/messages`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({
-      model,
-      max_tokens: 16000,
-      system: SYSTEM,
-      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
-      messages: [{ role: "user", content: parts.join("\n") }],
-    }),
-  });
-  if (!res.ok) throw new Error(`review: model call failed ${res.status}: ${(await res.text()).slice(0, 500)}`);
-  const msg = (await res.json()) as {
-    stop_reason: string;
-    content: { type: string; text?: string }[];
-  };
-  if (msg.stop_reason === "refusal") throw new Error("review: model refused the request");
-  if (msg.stop_reason === "max_tokens") throw new Error("review: model output was cut off (max_tokens)");
-  const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-
+  let c;
+  try {
+    c = await m.complete(SYSTEM, parts.join("\n"), { name: "gruncle_review", schema: SCHEMA });
+  } catch (err) {
+    throw new Error(`review: ${m.provider}/${m.model}: ${err instanceof Error ? err.message : err}`);
+  }
   let raw: unknown;
   try {
-    raw = JSON.parse(text);
+    raw = parseModelJson(c.text);
   } catch {
-    throw new Error(`review: model did not return JSON: ${text.slice(0, 200)}`);
+    throw new Error(`review: ${m.provider}/${m.model} did not return JSON: ${c.text.slice(0, 200)}`);
   }
-  return fillBill(mergeByCategory(validate(raw)));
+  const usage = { provider: m.provider, model: m.model, inputTokens: c.inputTokens, outputTokens: c.outputTokens };
+  return { ...fillBill(mergeByCategory(validate(raw))), usage };
 }
 
 /** Prefix each new-side line of a unified diff with its new-file line number. */
