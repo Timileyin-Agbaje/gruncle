@@ -35,6 +35,13 @@ if it drifted from its fixture on top of `main`):
 - `bugs-1`: fetch result used without `await`, API key string in source, `i <= items.length` loop
 - `bugs-2`: another missing `await`, `users.find(...).name` with no check, `JSON.parse` on the request body with no `try`
 
+## Test
+
+`npm test` runs the one e2e test (`test/e2e.test.ts`, Node's built-in runner) against the live service and
+`gruncle-test`: it opens a PR from `bugs-1`, waits for the comment, checks it names missing-await, secrets
+and off-by-one and that `grudges.json` changed, closes the PR, then does the same for `bugs-2` and checks
+the missing-await grudge (repeat-offense label plus the earlier PR number) is mentioned. Run it on the Sprite.
+
 ## Endpoints
 
 - `POST /webhook`: GitHub `pull_request` events (opened, reopened, synchronize). The

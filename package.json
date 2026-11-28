@@ -12,7 +12,8 @@
     "review-check": "tsx --env-file=.env scripts/review-check.ts",
     "pr-check": "tsx --env-file=.env scripts/pr-check.ts",
     "post-review": "tsx --env-file=.env scripts/post-review.ts",
-    "fixtures": "tsx --env-file=.env scripts/fixtures.ts"
+    "fixtures": "tsx --env-file=.env scripts/fixtures.ts",
+    "test": "tsx --test --test-concurrency=1 test/e2e.test.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
