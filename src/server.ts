@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { gateway } from "./gateway.ts";
 import { getOpenPrs, parsePrRef, type PrRef } from "./github.ts";
-import { holdsConfirmedBy, listTasks, withHold } from "./hold.ts";
+import { holdsConfirmedBy, listTasks, releaseAll, withHold } from "./hold.ts";
 import { reviewPullRequest } from "./pipeline.ts";
 import { knownRepos, lastReviewedSha, logEvent } from "./store.ts";
 
@@ -256,7 +256,9 @@ setInterval(() => {
 // recorded as stopped, not failed, and the proxy can start it again on the next request.
 for (const sig of ["SIGTERM", "SIGINT"] as const) {
   process.on(sig, () => {
-    server.close(() => process.exit(0));
+    // Release Sprite holds first: work in progress is abandoned (the catch-up redoes it after the
+    // restart), and a hold left behind would keep the Sprite awake until it expires.
     setTimeout(() => process.exit(0), 3000).unref();
+    void releaseAll().finally(() => server.close(() => process.exit(0)));
   });
 }

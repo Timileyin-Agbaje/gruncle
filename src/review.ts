@@ -191,11 +191,12 @@ function validate(raw: unknown): Draft {
     if (!Number.isInteger(o.price) || (o.price as number) < 0) fail(`findings[${i}].price must be a non-negative integer`);
     if (!SEVERITIES.includes(o.severity as Severity)) fail(`findings[${i}].severity invalid: ${o.severity}`);
     if (!CATEGORIES.includes(o.category as Category)) fail(`findings[${i}].category invalid: ${o.category}`);
-    if (!Array.isArray(o.locations) || o.locations.length === 0) fail(`findings[${i}].locations must be a non-empty array`);
-    const locations = (o.locations as unknown[]).map((l, j): Location => {
+    // A bad or missing location is dropped, not fatal: one sloppy location must not lose the whole
+    // review (it did once: a finding came back with locations: []). The finding itself is kept.
+    const locations = (Array.isArray(o.locations) ? (o.locations as unknown[]) : []).flatMap((l): Location[] => {
       const loc = (l ?? {}) as Record<string, unknown>;
-      if (!Number.isInteger(loc.line) || (loc.line as number) < 0) fail(`findings[${i}].locations[${j}].line must be a non-negative integer`);
-      return { file: str(loc.file, `findings[${i}].locations[${j}].file`), line: loc.line as number };
+      const ok = Number.isInteger(loc.line) && (loc.line as number) >= 0 && typeof loc.file === "string" && loc.file.trim();
+      return ok ? [{ file: (loc.file as string).trim(), line: loc.line as number }] : [];
     });
     return {
       category: o.category as Category,

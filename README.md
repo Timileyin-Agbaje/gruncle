@@ -12,7 +12,9 @@ Sprites connector gateway; there are no API keys in this repo or its environment
 1. GitHub sends a `pull_request` event (opened, reopened, synchronize) to `POST /webhook`. The signature
    is checked against `WEBHOOK_SECRET`, GitHub gets a 202 at once, and the rest runs in the background
    inside a Sprite task hold so the Sprite stays awake until it's done.
-2. If that PR's head SHA was already reviewed, stop. Same SHA is never reviewed twice.
+2. If that PR's head SHA was already reviewed, stop. Same SHA is never reviewed twice. Reviews of one PR
+   run one at a time, and a commit that newer pushes have superseded is skipped (checked before the
+   review and again before posting), so rapid pushes produce one comment billing the last commit.
 3. Fetch the diff and changed files. Diffs over 60k characters are cut; Gruncle reviews the first part
    and complains about the size.
 4. Call `REVIEW_MODEL` with the prompt in `prompts/gruncle.md`, the repo's grudges, and the diff (each
@@ -42,6 +44,9 @@ Built to scan in about 20 lines before anything is expanded (`src/format.ts`), w
 5. **Also spotted, not billed (N)**, collapsed.
 6. **Gruncle's ledger**, collapsed: this repo's grudge counts per category with the latest PR.
 
+Model-written text is untrusted (a reviewed PR can steer it), so outside code spans @mentions are
+defused and HTML is escaped; fix snippets get a fence longer than any backtick run inside them.
+
 The comment carries its bill in a hidden HTML comment. On a revision, a category from the previous
 bill that no longer shows up stays on the invoice struck through as **PAID** (✅) and drops out of the
 total; if the bug comes back it is billed again.
@@ -58,7 +63,8 @@ A hold taken right as the Sprite wakes was not always honored (a review on 2026-
 its hold in place), so each hold is re-asserted every 10s with a 2-minute expiry (the documented heartbeat
 pattern: a crashed process frees the Sprite within 2 minutes). Hold names get a random suffix so two
 reviews of the same commit never release each other's hold, and each Tasks API call uses a fresh
-socket connection, because pooled connections went stale across a pause.
+socket connection, because pooled connections went stale across a pause. On shutdown (SIGTERM) every
+hold is released before exiting, so a restart mid-review leaves none behind; the catch-up redoes the work.
 
 ### Catch-up for lost webhooks
 
