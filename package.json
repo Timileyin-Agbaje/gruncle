@@ -1,0 +1,17 @@
+{
+  "name": "gruncle",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A grumpy great-uncle code review agent",
+  "type": "module",
+  "scripts": {
+    "start": "tsx --env-file=.env src/server.ts",
+    "typecheck": "tsc",
+    "push": "tsx scripts/push.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}
