@@ -9,7 +9,7 @@ import { knownRepos, lastReviewedSha } from "./store.ts";
 const PORT = Number(process.env.PORT ?? 8080);
 const MAX_BODY = 10 * 1024 * 1024; // GitHub caps webhook payloads at 25 MB; PR events are far smaller.
 const REVIEW_ACTIONS = new Set(["opened", "reopened", "synchronize"]);
-const RECONCILE_EVERY_MS = 5 * 60 * 1000;
+const RECONCILE_EVERY_MS = 60 * 1000;
 
 function requireEnv(name: string): string {
   const v = process.env[name];
@@ -64,16 +64,17 @@ function reviewInBackground(pr: PrRef, headSha?: string): void {
   withHold(hold, () => reviewPullRequest(pr, headSha))
     .then((r) => {
       const secs = ((Date.now() - started) / 1000).toFixed(1);
-      if (r.status === "posted") console.log(`review ${label}@${r.headSha.slice(0, 7)}: posted ${r.findings} findings, $${r.total} in ${secs}s ${r.commentUrl}`);
+      if (r.status !== "skipped") console.log(`review ${label}@${r.headSha.slice(0, 7)}: ${r.status} ${r.findings} findings, $${r.total} in ${secs}s ${r.commentUrl}`);
       else console.log(`review ${label}@${r.headSha.slice(0, 7)}: skipped (${r.reason})`);
     })
     .catch((err) => console.error(`review ${label} failed:`, err instanceof Error ? err.message : err));
 }
 
 /**
- * GitHub does not retry a failed webhook delivery, so a dropped one would leave a PR unreviewed.
- * Catch up: for every repo Gruncle has reviewed before, review open PRs whose head SHA is new.
- * Runs at startup (a missed delivery is often followed by a wake) and every few minutes while up.
+ * GitHub gives up on a webhook delivery after 10s and never retries. The Sprite proxy sometimes holds
+ * a request ~11s before it reaches this server (measured: the request arrives 11.1s late and is
+ * answered in 0ms), so some deliveries are lost. Catch up: for every repo Gruncle has reviewed before,
+ * review open PRs whose head SHA is new. Runs at startup and every minute while the service is up.
  */
 async function reconcile(): Promise<void> {
   for (const full of await knownRepos()) {

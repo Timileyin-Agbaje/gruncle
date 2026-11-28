@@ -11,9 +11,16 @@ export interface FormatContext {
   repeatCategories?: Set<string>;
   /** Hidden marker so a comment can be traced back to the commit it reviewed. */
   headSha?: string;
+  /** Head SHA of the earlier review this comment replaces, when the PR got new commits. */
+  revisedFrom?: string;
 }
 
 export const COMMENT_MARKER = "<!-- gruncle -->";
+
+/** The head SHA recorded in an earlier Gruncle comment, if any. */
+export function shaFromComment(body: string): string | undefined {
+  return /<!-- gruncle:sha=([0-9a-f]{7,40}) -->/.exec(body)?.[1];
+}
 
 const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** Keep model text from breaking a table cell or the layout. */
@@ -27,7 +34,17 @@ export function invoiceTotal(r: Review): number {
 export function formatComment(r: Review, ctx: FormatContext = {}): string {
   const out: string[] = [COMMENT_MARKER];
   if (ctx.headSha) out.push(`<!-- gruncle:sha=${ctx.headSha} -->`);
-  out.push("## Gruncle's Invoice", "", quote(r.opener), "");
+  out.push("## Gruncle's Invoice", "");
+  if (ctx.headSha) {
+    const short = (sha: string) => `\`${sha.slice(0, 7)}\``;
+    out.push(
+      ctx.revisedFrom && ctx.revisedFrom !== ctx.headSha
+        ? `<sub>Revised for commit ${short(ctx.headSha)}. Replaces the bill for ${short(ctx.revisedFrom)}; anything fixed since is off the books.</sub>`
+        : `<sub>For commit ${short(ctx.headSha)}.</sub>`,
+      "",
+    );
+  }
+  out.push(quote(r.opener), "");
 
   if (ctx.truncated) {
     const t = ctx.truncated;

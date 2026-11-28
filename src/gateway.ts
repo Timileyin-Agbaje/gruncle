@@ -43,3 +43,27 @@ async function discover(): Promise<Gateway> {
   }
   return found as Gateway;
 }
+
+const RETRY_STATUSES = new Set([408, 429, 500, 502, 503, 504, 529]);
+
+/**
+ * fetch with retries on network errors and transient statuses (429, 5xx, 529 overloaded), honoring
+ * Retry-After. Only use for requests that are safe to repeat: a retried POST that already took effect
+ * would take effect twice.
+ */
+export async function fetchRetry(url: string, init: RequestInit = {}, attempts = 4): Promise<Response> {
+  for (let i = 1; ; i++) {
+    let res: Response | undefined;
+    try {
+      res = await fetch(url, init);
+      if (!RETRY_STATUSES.has(res.status) || i === attempts) return res;
+    } catch (err) {
+      if (i === attempts) throw err;
+    }
+    const retryAfter = Number(res?.headers.get("retry-after"));
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter, 30) * 1000 : 1000 * 2 ** (i - 1);
+    console.warn(`gateway: ${init.method ?? "GET"} ${new URL(url).pathname} -> ${res?.status ?? "network error"}, retry ${i}/${attempts - 1} in ${delay / 1000}s`);
+    await res?.body?.cancel().catch(() => {});
+    await new Promise((r) => setTimeout(r, delay));
+  }
+}

@@ -1,6 +1,6 @@
 // Ask the model for a review of a diff. JSON-only output (structured outputs), then validated here.
 import { readFileSync } from "node:fs";
-import { gateway } from "./gateway.ts";
+import { fetchRetry, gateway } from "./gateway.ts";
 
 export const CATEGORIES = [
   "missing-await", "error-handling", "secrets", "null-access", "off-by-one", "injection", "other",
@@ -73,7 +73,8 @@ export async function review(input: ReviewInput): Promise<Review> {
     numberDiff(input.diff),
     "</diff>",
   ];
-  const res = await fetch(`${anthropic}/v1/messages`, {
+  // A model call has no side effects, so it is safe to retry.
+  const res = await fetchRetry(`${anthropic}/v1/messages`, {
     method: "POST",
     headers: { "content-type": "application/json", "anthropic-version": "2023-06-01" },
     body: JSON.stringify({

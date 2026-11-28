@@ -1,5 +1,5 @@
-// GitHub REST calls through the gateway: PR diff, changed files, and (issue 5) comments.
-import { gateway } from "./gateway.ts";
+// GitHub REST calls through the gateway: PR diff, changed files, open PRs, and the Gruncle comment.
+import { fetchRetry, gateway } from "./gateway.ts";
 
 /** Diffs larger than this (in characters) are cut and Gruncle complains about the size. */
 export const MAX_DIFF_CHARS = 60_000;
@@ -27,11 +27,10 @@ export interface PrDiff {
 
 async function gh(path: string, accept = "application/vnd.github+json", init: RequestInit = {}): Promise<Response> {
   const { github } = await gateway();
-  const res = await fetch(`${github}${path}`, {
-    ...init,
-    headers: { accept, "x-github-api-version": "2022-11-28", ...(init.headers ?? {}) },
-  });
-  return res;
+  const url = `${github}${path}`;
+  const req = { ...init, headers: { accept, "x-github-api-version": "2022-11-28", ...(init.headers ?? {}) } };
+  // POST is not idempotent (a retried comment could post twice); everything else is retried.
+  return (init.method ?? "GET") === "POST" ? fetch(url, req) : fetchRetry(url, req);
 }
 
 async function ghJson<T>(path: string): Promise<T> {
@@ -115,15 +114,36 @@ export async function getPr(pr: PrRef): Promise<PrInfo> {
   return { headSha: p.head.sha, state: p.state, htmlUrl: p.html_url };
 }
 
-/** Post a PR conversation comment (PRs are issues for comments). Returns the comment URL. */
-export async function postComment(pr: PrRef, body: string): Promise<string> {
-  const path = `/repos/${pr.owner}/${pr.repo}/issues/${pr.number}/comments`;
+export interface ExistingComment {
+  id: number;
+  body: string;
+}
+
+/** Find a PR comment whose body starts with `marker` (Gruncle's own comment). */
+export async function findComment(pr: PrRef, marker: string): Promise<ExistingComment | undefined> {
+  for (let page = 1; page <= 30; page++) {
+    const batch = await ghJson<ExistingComment[]>(
+      `/repos/${pr.owner}/${pr.repo}/issues/${pr.number}/comments?per_page=100&page=${page}`,
+    );
+    const hit = batch.find((c) => c.body.startsWith(marker));
+    if (hit) return { id: hit.id, body: hit.body };
+    if (batch.length < 100) return undefined;
+  }
+  return undefined;
+}
+
+/** Post a new PR conversation comment, or edit `existingId`. Returns the comment URL. */
+export async function upsertComment(pr: PrRef, body: string, existingId?: number): Promise<string> {
+  const path = existingId
+    ? `/repos/${pr.owner}/${pr.repo}/issues/comments/${existingId}`
+    : `/repos/${pr.owner}/${pr.repo}/issues/${pr.number}/comments`;
+  const method = existingId ? "PATCH" : "POST";
   const res = await gh(path, "application/vnd.github+json", {
-    method: "POST",
+    method,
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ body }),
   });
-  if (!res.ok) throw new Error(`github: POST ${path} -> ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) throw new Error(`github: ${method} ${path} -> ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return ((await res.json()) as { html_url: string }).html_url;
 }
 

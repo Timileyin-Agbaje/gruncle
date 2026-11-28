@@ -21,8 +21,14 @@ Sprites connector gateway; there are no API keys in this repo or its environment
 5. Format one markdown comment (invoice total computed in code) and post it.
 6. Record the SHA and update the grudges.
 
-GitHub doesn't retry failed webhook deliveries, so the service also reconciles at startup and every
-5 minutes while awake: open PRs in repos it has reviewed before whose head SHA is new get reviewed.
+One comment per PR: when new commits arrive, Gruncle edits his existing comment into a revised invoice
+for the new head commit instead of posting another one. Gateway calls that are safe to repeat are
+retried on network errors, 429 and 5xx.
+
+GitHub gives up on a webhook delivery after 10s and never retries, and the Sprite proxy sometimes holds
+a request ~11s before it reaches the service, so some deliveries are lost. The service catches up at
+startup and every minute while awake: open PRs in repos it has reviewed before whose head SHA is new
+get reviewed.
 
 ## Layout
 
@@ -104,4 +110,6 @@ idempotent and resets a branch only if it drifted. The e2e test runs it first.
   so remote SHAs match local ones. Use `--force` after amending a pushed commit.
 - The gateway rejects `...` in a URL path ("path traversal"), so GitHub's `compare/a...b` endpoint
   can't be used through it.
+- The Sprite proxy periodically holds an incoming request ~11s before it reaches the service (measured
+  every ~15-20s under steady traffic). GitHub's webhook timeout is 10s, hence the catch-up loop.
 - GitHub secret scanning blocks pushes of real-looking provider keys; fixtures use a made-up format.
