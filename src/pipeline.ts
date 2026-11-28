@@ -39,7 +39,8 @@ export async function reviewPullRequest(pr: PrRef, headSha?: string): Promise<Ru
     const commentUrl = await upsertComment(pr, body, existing?.id);
     // Record after posting, so a failed post can be retried.
     await markReviewed(pr, sha);
-    await recordGrudges(pr, r.findings.map((f) => f.category));
+    // Unbilled bugs are still mistakes: they count toward grudges too.
+    await recordGrudges(pr, [...r.findings, ...r.alsoSpotted].map((f) => f.category));
     return { status: existing ? "revised" : "posted", commentUrl, headSha: sha, findings: r.findings.length, total: invoiceTotal(r), repeats };
   } finally {
     inFlight.delete(key);

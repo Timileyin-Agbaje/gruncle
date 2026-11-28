@@ -17,9 +17,14 @@ Sprites connector gateway; there are no API keys in this repo or its environment
    and complains about the size.
 4. Call `REVIEW_MODEL` with the prompt in `prompts/gruncle.md`, the repo's grudges, and the diff (each
    line labeled with its new-file line number). The reply is JSON-only and validated:
-   `{ opener, findings: [{ file, line, severity, category, problem, grumble, price }], verdict }`.
-5. Format one markdown comment (invoice total computed in code) and post it.
-6. Record the SHA and update the grudges.
+   `{ opener, findings: [{ category, severity, locations: [{ file, line }], problem, grumble, price }], verdict }`.
+   The model reports every bug, one finding per category with all its locations.
+5. Fill the bill: at most 5 line items, one per category. Secrets, injection and null-access go on first,
+   then the rest by severity. Anything that doesn't fit is listed under "Also spotted, not billed"
+   (category and links only), never dropped. Duplicate categories are merged in code as a backstop.
+   Prices are clamped to the severity's range, doubled for a repeat offense.
+6. Format one markdown comment (invoice total computed in code) and post it.
+7. Record the SHA and update the grudges (billed and unbilled categories both count).
 
 One comment per PR: when new commits arrive, Gruncle edits his existing comment into a revised invoice
 for the new head commit instead of posting another one. Gateway calls that are safe to repeat are
@@ -57,7 +62,7 @@ server listens before gateway discovery finishes, so a request that wakes the Sp
 | `src/server.ts` | HTTP service: `POST /webhook`, `POST /poll`, `GET /health`, catch-up |
 | `src/gateway.ts` | Finds the GitHub and Anthropic base URLs in `/v1/gateway/list` by provider path |
 | `src/github.ts` | PR diff, changed files, open PRs, posting the comment |
-| `src/review.ts` | Model call, JSON validation, 5-finding cap (secrets, null-access, injection always kept) |
+| `src/review.ts` | Model call, JSON validation, merge by category, fill the 5-item bill, price caps |
 | `src/format.ts` | Review JSON to the invoice comment |
 | `src/store.ts` | `state.json` and `grudges.json` in `~/gruncle-data` |
 | `src/hold.ts` | Sprite Tasks API hold on `/.sprite/api.sock` |
@@ -121,7 +126,7 @@ idempotent and resets a branch only if it drifted. The e2e test runs it first.
 |---|---|
 | `npm run smoke` | Finds both connectors, lists your repos, gets a one-line model reply |
 | `npm run review-check` | Reviews a hardcoded diff with 3 planted bugs; fails unless all 3 are found |
-| `npm run pr-check -- owner/repo#123` | Reviews a real PR and prints the JSON; posts nothing |
+| `npm run pr-check -- owner/repo#123` | Reviews a real PR as the service would (grudges, prices) and prints the comment; posts nothing |
 | `npm run post-review -- owner/repo#123` | Reviews a PR and posts the comment |
 | `npm run fixtures` | Builds the `gruncle-test` branches |
 | `npm run push [-- --force]` | Pushes commits to GitHub (see below) |

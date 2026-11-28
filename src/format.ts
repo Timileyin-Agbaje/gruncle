@@ -1,6 +1,6 @@
 // Turn a Review into one markdown PR comment with an itemized invoice. The total is computed here,
 // never taken from the model.
-import type { Finding, Review } from "./review.ts";
+import type { Finding, Location, Review } from "./review.ts";
 
 export interface FormatContext {
   /** Builds a link to a file line in the PR head, if known. */
@@ -26,6 +26,20 @@ const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits
 /** Keep model text from breaking a table cell or the layout. */
 const cell = (s: string) => s.replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
 const quote = (s: string) => s.trim().split(/\r?\n/).map((l) => `> ${l}`).join("\n");
+
+/** Closing line for the "Also spotted, not billed" list; picked by commit so it varies between PRs. */
+const UNBILLED_GRUMBLES = [
+  "I'm not doing all your work for you.",
+  "The bill only has five lines. These you fix on your own time.",
+  "Call it a free sample. The next batch costs extra.",
+  "Didn't charge for these. Don't make me regret it.",
+];
+
+function pick<T>(xs: readonly T[], seed = ""): T {
+  let h = 0;
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return xs[h % xs.length];
+}
 
 export function invoiceTotal(r: Review): number {
   return r.findings.reduce((sum, f) => sum + f.price, 0);
@@ -57,10 +71,11 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
     );
   }
 
-  const where = (f: Finding) => {
-    const label = `${f.file}:${f.line}`;
-    return ctx.lineUrl ? `[\`${cell(label)}\`](${ctx.lineUrl(f.file, f.line)})` : `\`${cell(label)}\``;
+  const at = (l: Location) => {
+    const label = `${l.file}:${l.line}`;
+    return ctx.lineUrl ? `[\`${cell(label)}\`](${ctx.lineUrl(l.file, l.line)})` : `\`${cell(label)}\``;
   };
+  const where = (f: Finding) => f.locations.map(at).join(", ");
   const item = (f: Finding) => (ctx.repeatCategories?.has(f.category) ? `${f.category} (repeat offense)` : f.category);
 
   if (r.findings.length === 0) {
@@ -74,6 +89,12 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
     r.findings.forEach((f, i) => {
       out.push(`**${i + 1}. ${item(f)}** at ${where(f)}`, "", f.grumble.trim(), "", `<sub>${cell(f.problem)}</sub>`, "");
     });
+  }
+
+  if (r.alsoSpotted.length) {
+    out.push("### Also spotted, not billed", "");
+    for (const f of r.alsoSpotted) out.push(`- ${f.category} at ${where(f)}`);
+    out.push("", pick(UNBILLED_GRUMBLES, ctx.headSha), "");
   }
 
   out.push("---", "", `**Verdict:** ${r.verdict.trim()}`, "", "<sub>Payment accepted in fixed bugs. Gruncle is an automated reviewer; he means well.</sub>");

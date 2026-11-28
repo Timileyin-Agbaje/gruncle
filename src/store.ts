@@ -65,12 +65,24 @@ export async function getGrudges(pr: PrRef): Promise<RepoGrudges> {
   return (await readJson<Record<string, RepoGrudges>>(GRUDGES))[repoKey(pr)] ?? {};
 }
 
+/** A grudge as seen from one PR: offenses before it, and the last earlier PR when known. */
+export interface PriorGrudge {
+  count: number;
+  lastPr?: number;
+}
+
 /**
- * Grudges that count as earlier offenses for this PR. An entry whose only offense was this same PR
- * (e.g. an earlier review of an older commit) is not a repeat offense.
+ * Grudges that count as earlier offenses for this PR. When this PR is the latest one recorded for a
+ * category (it was reviewed before, at an older commit), its own offense is subtracted; the PR before
+ * it isn't stored, so the PR number is left out. A category whose only offense is this PR is dropped.
  */
-export function priorGrudges(all: RepoGrudges, pr: PrRef): RepoGrudges {
-  return Object.fromEntries(Object.entries(all).filter(([, g]) => !(g.count === 1 && g.lastPr === pr.number)));
+export function priorGrudges(all: RepoGrudges, pr: PrRef): Record<string, PriorGrudge> {
+  const out: Record<string, PriorGrudge> = {};
+  for (const [c, g] of Object.entries(all)) {
+    if (g.lastPr !== pr.number) out[c] = { count: g.count, lastPr: g.lastPr };
+    else if (g.count > 1) out[c] = { count: g.count - 1 };
+  }
+  return out;
 }
 
 /** Count each category once per PR; re-reviews of the same PR don't add to the count. */
@@ -86,13 +98,14 @@ export function recordGrudges(pr: PrRef, categories: Iterable<string>): Promise<
 }
 
 /** Grudge list as a note for the model. */
-export function grudgeNote(grudges: RepoGrudges): string | null {
+export function grudgeNote(grudges: Record<string, PriorGrudge>): string | null {
   const lines = Object.entries(grudges).map(
-    ([c, g]) => `- ${c}: caught ${g.count} time${g.count === 1 ? "" : "s"} before in this repo, most recently in PR #${g.lastPr}`,
+    ([c, g]) =>
+      `- ${c}: caught ${g.count} time${g.count === 1 ? "" : "s"} before in this repo` + (g.lastPr ? `, most recently in PR #${g.lastPr}` : ""),
   );
   if (!lines.length) return null;
   return [
-    "GRUDGE FILE. You remember these past mistakes in this repo. If a finding has one of these categories, it is a repeat offense: charge double (no more) and mention the grudge (the earlier PR number and how many times) in its grumble. Speak from memory; never mention a \"grudge file\" or this list.",
+    "GRUDGE FILE. You remember these past mistakes in this repo. If a finding has one of these categories, it is a repeat offense: charge double (no more) and bring up the grudge once, in that finding's grumble, using the count and PR number below. Follow the prompt's rule on grudge lines: no two may share a sentence pattern, opening, or order of count and PR number. Speak from memory; never mention a \"grudge file\" or this list.",
     ...lines,
   ].join("\n");
 }

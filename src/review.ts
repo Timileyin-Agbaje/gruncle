@@ -8,9 +8,10 @@ export const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number];
 export const SEVERITIES = ["critical", "major", "minor"] as const;
 export type Severity = (typeof SEVERITIES)[number];
-/** Categories that are never dropped by the 5-finding cap. */
-const ALWAYS_KEEP: ReadonlySet<Category> = new Set(["secrets", "null-access", "injection"]);
-const MAX_FINDINGS = 5;
+/** Categories billed before any other, whatever their severity. */
+const MUST_KEEP: readonly Category[] = ["secrets", "injection", "null-access"];
+/** Line items on the bill. One category is one line item; the rest go to "Also spotted, not billed". */
+export const MAX_LINE_ITEMS = 5;
 
 /** Price range per severity, in whole dollars (matches prompts/gruncle.md). */
 export const PRICE_RANGE: Record<Severity, [number, number]> = {
@@ -36,18 +37,25 @@ export function enforcePrices(r: Review, repeatCategories: ReadonlySet<string>):
   };
 }
 
-export interface Finding {
+export interface Location {
   file: string;
   line: number;
-  severity: Severity;
+}
+/** One line item: every occurrence of one category. */
+export interface Finding {
   category: Category;
+  severity: Severity;
+  locations: Location[];
   problem: string;
   grumble: string;
   price: number;
 }
 export interface Review {
   opener: string;
+  /** Billed line items, at most MAX_LINE_ITEMS. */
   findings: Finding[];
+  /** Real bugs that did not fit on the bill. Listed, never silently dropped. */
+  alsoSpotted: Finding[];
   verdict: string;
 }
 export interface ReviewInput {
@@ -70,10 +78,17 @@ const SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["file", "line", "severity", "category", "problem", "grumble", "price"],
+        required: ["category", "severity", "locations", "problem", "grumble", "price"],
         properties: {
-          file: { type: "string" },
-          line: { type: "integer" },
+          locations: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["file", "line"],
+              properties: { file: { type: "string" }, line: { type: "integer" } },
+            },
+          },
           severity: { type: "string", enum: [...SEVERITIES] },
           category: { type: "string", enum: [...CATEGORIES] },
           problem: { type: "string" },
@@ -124,7 +139,7 @@ export async function review(input: ReviewInput): Promise<Review> {
   } catch {
     throw new Error(`review: model did not return JSON: ${text.slice(0, 200)}`);
   }
-  return capFindings(validate(raw));
+  return fillBill(mergeByCategory(validate(raw)));
 }
 
 /** Prefix each new-side line of a unified diff with its new-file line number. */
@@ -146,7 +161,9 @@ export function numberDiff(diff: string): string {
     .join("\n");
 }
 
-function validate(raw: unknown): Review {
+type Draft = { opener: string; findings: Finding[]; verdict: string };
+
+function validate(raw: unknown): Draft {
   const fail = (why: string): never => {
     throw new Error(`review: bad shape: ${why}`);
   };
@@ -157,15 +174,19 @@ function validate(raw: unknown): Review {
   const findings = (r.findings as unknown[]).map((f, i): Finding => {
     if (!f || typeof f !== "object") fail(`findings[${i}] not an object`);
     const o = f as Record<string, unknown>;
-    if (!Number.isInteger(o.line) || (o.line as number) < 0) fail(`findings[${i}].line must be a non-negative integer`);
     if (!Number.isInteger(o.price) || (o.price as number) < 0) fail(`findings[${i}].price must be a non-negative integer`);
     if (!SEVERITIES.includes(o.severity as Severity)) fail(`findings[${i}].severity invalid: ${o.severity}`);
     if (!CATEGORIES.includes(o.category as Category)) fail(`findings[${i}].category invalid: ${o.category}`);
+    if (!Array.isArray(o.locations) || o.locations.length === 0) fail(`findings[${i}].locations must be a non-empty array`);
+    const locations = (o.locations as unknown[]).map((l, j): Location => {
+      const loc = (l ?? {}) as Record<string, unknown>;
+      if (!Number.isInteger(loc.line) || (loc.line as number) < 0) fail(`findings[${i}].locations[${j}].line must be a non-negative integer`);
+      return { file: str(loc.file, `findings[${i}].locations[${j}].file`), line: loc.line as number };
+    });
     return {
-      file: str(o.file, `findings[${i}].file`),
-      line: o.line as number,
-      severity: o.severity as Severity,
       category: o.category as Category,
+      severity: o.severity as Severity,
+      locations,
       problem: str(o.problem, `findings[${i}].problem`),
       grumble: str(o.grumble, `findings[${i}].grumble`),
       price: o.price as number,
@@ -174,12 +195,39 @@ function validate(raw: unknown): Review {
   return { opener: str(r.opener, "opener"), findings, verdict: str(r.verdict, "verdict") };
 }
 
-/** Enforce the cap in code too: max 5, but secrets/null-access/injection always stay. */
-function capFindings(r: Review): Review {
-  if (r.findings.length <= MAX_FINDINGS) return r;
-  const rank = (f: Finding) => SEVERITIES.indexOf(f.severity);
-  const keep = r.findings.filter((f) => ALWAYS_KEEP.has(f.category));
-  const rest = r.findings.filter((f) => !ALWAYS_KEEP.has(f.category)).sort((a, b) => rank(a) - rank(b));
-  const kept = new Set([...keep, ...rest.slice(0, Math.max(0, MAX_FINDINGS - keep.length))]);
-  return { ...r, findings: r.findings.filter((f) => kept.has(f)) };
+const severityRank = (f: Finding) => SEVERITIES.indexOf(f.severity);
+
+/**
+ * One line item per category. The prompt asks for this; if the model still splits a category, merge
+ * it here: all locations (deduplicated, in file/line order), the most severe entry's severity, price
+ * and grumble, and every distinct problem sentence.
+ */
+function mergeByCategory(d: Draft): Draft {
+  const groups = new Map<Category, Finding[]>();
+  for (const f of d.findings) groups.set(f.category, [...(groups.get(f.category) ?? []), f]);
+  const findings = [...groups.values()].map((group): Finding => {
+    if (group.length === 1) return group[0];
+    const lead = [...group].sort((a, b) => severityRank(a) - severityRank(b) || b.price - a.price)[0];
+    const seen = new Set<string>();
+    const locations = group
+      .flatMap((f) => f.locations)
+      .filter((l) => !seen.has(`${l.file}:${l.line}`) && seen.add(`${l.file}:${l.line}`))
+      .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+    const problems = [lead, ...group.filter((f) => f !== lead)].map((f) => f.problem);
+    return { ...lead, locations, problem: [...new Set(problems)].join(" ") };
+  });
+  return { ...d, findings };
+}
+
+/**
+ * Fill the bill: must-keep categories (secrets, injection, null-access) first, then the rest by
+ * severity, up to MAX_LINE_ITEMS. Anything past that goes to alsoSpotted, never dropped.
+ * The bill is shown most severe first.
+ */
+function fillBill(d: Draft): Review {
+  const mustKeep = (f: Finding) => (MUST_KEEP.includes(f.category) ? 0 : 1);
+  const order = [...d.findings].sort((a, b) => mustKeep(a) - mustKeep(b) || severityRank(a) - severityRank(b));
+  const billed = order.slice(0, MAX_LINE_ITEMS).sort((a, b) => severityRank(a) - severityRank(b) || mustKeep(a) - mustKeep(b));
+  const alsoSpotted = order.slice(MAX_LINE_ITEMS).sort((a, b) => severityRank(a) - severityRank(b));
+  return { opener: d.opener, findings: billed, alsoSpotted, verdict: d.verdict };
 }
