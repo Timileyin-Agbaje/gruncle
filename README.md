@@ -21,6 +21,9 @@ repos, and gets a one-line reply from `REVIEW_MODEL`.
 
 `npm run review-check` reviews a hardcoded diff with three planted bugs and checks all three are found.
 
+`npm run pr-check -- owner/repo#123` fetches a real PR through the gateway and prints the review (posts nothing).
+Diffs over 60k characters are cut; Gruncle reviews the first part and complains about the size.
+
 State lives in `~/gruncle-data`.
 
 ## Pushing
