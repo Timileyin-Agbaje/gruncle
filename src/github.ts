@@ -105,13 +105,37 @@ export interface PrInfo {
   headSha: string;
   state: string;
   htmlUrl: string;
+  author: string;
 }
 
 export async function getPr(pr: PrRef): Promise<PrInfo> {
-  const p = await ghJson<{ head: { sha: string }; state: string; html_url: string }>(
+  const p = await ghJson<{ head: { sha: string }; state: string; html_url: string; user: { login: string } }>(
     `/repos/${pr.owner}/${pr.repo}/pulls/${pr.number}`,
   );
-  return { headSha: p.head.sha, state: p.state, htmlUrl: p.html_url };
+  return { headSha: p.head.sha, state: p.state, htmlUrl: p.html_url, author: p.user.login };
+}
+
+let owner: Promise<string> | null = null;
+/** The GitHub account behind the connector. */
+export function connectorLogin(): Promise<string> {
+  owner ??= ghJson<{ login: string }>("/user")
+    .then((u) => u.login)
+    .catch((err) => {
+      owner = null;
+      throw err;
+    });
+  return owner;
+}
+
+/**
+ * Whose PRs get reviewed: GRUNCLE_ALLOWED_AUTHORS (comma-separated logins, or * for everyone), else
+ * only the connector's own account. Keeps a public repo from turning strangers' PRs into model spend.
+ */
+export async function authorAllowed(login: string): Promise<boolean> {
+  const list = (process.env.GRUNCLE_ALLOWED_AUTHORS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (list.includes("*")) return true;
+  const allowed = list.length ? list : [(await connectorLogin()).toLowerCase()];
+  return allowed.includes(login.toLowerCase());
 }
 
 export interface ExistingComment {
@@ -153,9 +177,9 @@ export function lineLink(pr: PrRef) {
     `https://github.com/${pr.owner}/${pr.repo}/blob/${sha}/${file.split("/").map(encodeURIComponent).join("/")}#L${line}`;
 }
 
-export async function getOpenPrs(owner: string, repo: string): Promise<(PrRef & { headSha: string })[]> {
-  const prs = await ghJson<{ number: number; head: { sha: string } }[]>(`/repos/${owner}/${repo}/pulls?state=open&per_page=100`);
-  return prs.map((p) => ({ owner, repo, number: p.number, headSha: p.head.sha }));
+export async function getOpenPrs(owner: string, repo: string): Promise<(PrRef & { headSha: string; author: string })[]> {
+  const prs = await ghJson<{ number: number; head: { sha: string }; user: { login: string } }[]>(`/repos/${owner}/${repo}/pulls?state=open&per_page=100`);
+  return prs.map((p) => ({ owner, repo, number: p.number, headSha: p.head.sha, author: p.user.login }));
 }
 
 /** Any GitHub REST call through the gateway (for the CLI: webhooks, deliveries, repo checks). */
