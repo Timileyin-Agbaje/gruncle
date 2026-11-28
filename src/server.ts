@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { gateway } from "./gateway.ts";
 import { model } from "./model.ts";
-import { getOpenPrs, parsePrRef, type PrRef } from "./github.ts";
+import { authorAllowed, getOpenPrs, parsePrRef, type PrRef } from "./github.ts";
 import { holdsConfirmedBy, listTasks, releaseAll, withHold } from "./hold.ts";
 import { reviewPullRequest } from "./pipeline.ts";
 import { catchUpRepos, lastReviewedSha, logEvent } from "./store.ts";
@@ -109,12 +109,16 @@ async function runCatchUp(reason: CatchUpReason, started: number): Promise<void>
   const found: (PrRef & { headSha: string })[] = [];
   const errors: string[] = [];
   let open = 0;
+  let ignored = 0;
   for (const full of await catchUpRepos()) {
     const [owner, repo] = full.split("/");
     try {
       const prs = await getOpenPrs(owner, repo);
       open += prs.length;
-      for (const pr of prs) if ((await lastReviewedSha(pr)) !== pr.headSha) found.push(pr);
+      for (const pr of prs) {
+        if (!(await authorAllowed(pr.author))) ignored++;
+        else if ((await lastReviewedSha(pr)) !== pr.headSha) found.push(pr);
+      }
     } catch (err) {
       errors.push(`${full}: ${err instanceof Error ? err.message : err}`);
     }
@@ -135,7 +139,7 @@ async function runCatchUp(reason: CatchUpReason, started: number): Promise<void>
   });
   const list = (xs: string[]) => (xs.length ? ` [${xs.join(", ")}]` : "");
   const line =
-    `catch-up reason=${reason} open=${open} found=${found.length}${list(found.map(label))} ` +
+    `catch-up reason=${reason} open=${open}${ignored ? ` ignored=${ignored}` : ""} found=${found.length}${list(found.map(label))} ` +
     `reviewed=${reviewed.length}${list(reviewed)}` +
     (other.length ? ` other=${other.length}${list(other)}` : "") +
     (errors.length ? ` errors=${errors.length}${list(errors)}` : "") +
@@ -157,7 +161,7 @@ async function handleWebhook(req: IncomingMessage, res: ServerResponse): Promise
   let payload: {
     action?: string;
     number?: number;
-    pull_request?: { head?: { sha?: string } };
+    pull_request?: { head?: { sha?: string }; user?: { login?: string } };
     repository?: { name?: string; owner?: { login?: string } };
   };
   try {
@@ -168,6 +172,12 @@ async function handleWebhook(req: IncomingMessage, res: ServerResponse): Promise
   const { action, number, pull_request: p, repository: repo } = payload;
   if (!action || !REVIEW_ACTIONS.has(action)) return;
   if (!number || !repo?.name || !repo.owner?.login || !p?.head?.sha) return console.error("webhook: PR event missing fields");
+  const author = p.user?.login ?? "";
+  if (!(await authorAllowed(author).catch(() => false))) {
+    const line = `ignored ${repo.owner.login}/${repo.name}#${number}@${p.head.sha.slice(0, 7)}: author @${author} is not on GRUNCLE_ALLOWED_AUTHORS`;
+    console.log(line);
+    return void logEvent(line);
+  }
   reviewInBackground({ owner: repo.owner.login, repo: repo.name, number }, p.head.sha);
 }
 

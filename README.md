@@ -1,16 +1,15 @@
 # Gruncle
 
-A code review agent that acts like a grumpy American great-uncle. When a PR opens he posts one review
-comment that names real bugs in his voice, with an itemized "invoice": each bug has a price, the total
-is at the bottom, and repeat offenses cost more. He remembers past mistakes per repo and brings them up.
+A code reviewer who acts like a grumpy American great-uncle: one comment per PR, real bugs only, an itemized invoice, and a long memory for repeat offenses.
 
-Runs as a service on the `gruncle` Fly.io Sprite. Every GitHub and Anthropic call goes through the
-Sprites connector gateway; there are no API keys in this repo or its environment.
+![A real Gruncle invoice: roadworthiness 1/5, two billed bugs, a fixed off-by-one marked PAID](docs/invoice.png)
 
-## Adopt your own Gruncle
+<sub>A real comment from [gruncle-test#44](https://github.com/Timileyin-Agbaje/gruncle-test/pull/44), after the off-by-one was fixed. More in the [showcase](https://github.com/Timileyin-Agbaje/gruncle-test#best-examples).</sub>
 
-You need a Fly.io account with the `sprite` CLI, and two connectors on your account
-(sprites.dev → Connectors): GitHub, and one model provider (Anthropic, OpenRouter or Ollama).
+## Adopt your own Gruncle in 3 commands
+
+You need a [Fly.io](https://fly.io) account with the `sprite` CLI, and two connectors on your account
+(sprites.dev → Connectors): **GitHub**, and one model provider: **Anthropic**, **OpenRouter** or **Ollama**.
 
 ```sh
 sprite create --skip-console gruncle && sprite use gruncle
@@ -18,14 +17,18 @@ sprite config update --url-auth public
 sprite exec -- bash -c "curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash"
 ```
 
-The install prints a ✓/✗ checklist with the exact fix for anything missing. Then point him at a repo
-you own:
+The install prints a ✓/✗ checklist with the exact fix for anything missing (a connector it can't find
+comes with its setup link). Then point him at a repo you own:
 
 ```sh
 sprite exec -- gruncle watch <owner/repo>
 ```
 
-### The `gruncle` command
+He reviews the repo's open PRs at once, and every new one within seconds of it opening.
+
+## The `gruncle` command
+
+Run inside the Sprite (`sprite exec -- gruncle …`, or a `sprite console`).
 
 | Command | What it does |
 |---|---|
@@ -37,19 +40,59 @@ sprite exec -- gruncle watch <owner/repo>
 | `gruncle doctor` | Connectors, service, public URL, and each watched repo's latest webhook deliveries, with what any failure means |
 | `gruncle update` | Pulls the latest Gruncle and restarts the service |
 
-## How a review runs
+## Model providers
+
+Gruncle reviews with whichever model connector the Sprite has, found in `/v1/gateway/list` by the
+provider in `gateway_base_url`, in this order:
+
+| Provider | API shape | Default model |
+|---|---|---|
+| `anthropic` | Anthropic Messages, JSON schema enforced by the API | `claude-sonnet-5-5` |
+| `openrouter` | OpenAI-compatible chat completions | newest `anthropic/claude-sonnet*` in the account's model list |
+| `ollama` | OpenAI-compatible chat completions | strongest coding model in the account's list (qwen3-coder, deepseek-v3, kimi-k2, …) |
+
+`REVIEW_PROVIDER` picks a provider when several are connected; `REVIEW_MODEL` overrides the model
+(both in `~/gruncle/.env`, then `gruncle update`). The startup log and `gruncle status` say which is in
+use. On the OpenAI-compatible APIs Gruncle asks for a JSON schema, falls back to JSON mode, then to plain
+output (remembering what the endpoint accepts), and strips code fences; the same validation and retries
+apply. `npm run review-check` runs the planted-bug check through every connected provider, side by side.
+
+## How it works
+
+- **A Sprite service.** `install.sh` registers `gruncle` as a Sprite service, so the runtime starts it on
+  boot, keeps it through a warm wake, and restarts it after a cold one. The public Sprite URL serves it.
+- **A webhook per repo.** `gruncle watch` adds a `pull_request` webhook pointing at `<sprite-url>/webhook`,
+  signed with a secret generated at install. A delivery gets its 202 at once; the review runs after.
+- **Holds.** Every review and catch-up holds the Sprite awake through the Sprite Tasks API, renewed
+  every 10s and released when the work is done, so the Sprite doesn't nap mid-review.
+- **Catch-up.** GitHub gives up on a delivery after 10s and never retries, and a sleeping Sprite can be
+  slower than that to wake. So on startup, on any request, on resume from a pause, and every minute,
+  Gruncle looks for open PRs in watched repos whose latest commit he hasn't reviewed.
+- **Connectors, no keys anywhere.** Every GitHub and model call goes through the Sprites connector
+  gateway, which adds credentials on the way out. There are no API keys in this repo, its `.env` or the
+  Sprite; `.env` holds only the two secrets Gruncle generated for himself.
+
+The details follow.
+
+### Who gets reviewed
+
+Only PRs opened by the GitHub account behind the connector, by default: on a public repo, strangers'
+PRs would otherwise turn into model spend. Set `GRUNCLE_ALLOWED_AUTHORS` in `.env` to a comma-separated
+list of logins, or `*` for everyone. Ignored PRs are logged to `~/gruncle-data/events.log`.
+
+### A review, step by step
 
 1. GitHub sends a `pull_request` event (opened, reopened, synchronize) to `POST /webhook`. The signature
    is checked against `WEBHOOK_SECRET`, GitHub gets a 202 at once, and the rest runs in the background
    inside a Sprite task hold so the Sprite stays awake until it's done.
-2. If that PR's head SHA was already reviewed, stop. Same SHA is never reviewed twice. Reviews of one PR
-   run one at a time, and a commit that newer pushes have superseded is skipped (checked before the
+2. If the author isn't allowed (above), or that PR's head SHA was already reviewed, stop. Reviews of one
+   PR run one at a time, and a commit that newer pushes have superseded is skipped (checked before the
    review and again before posting), so rapid pushes produce one comment billing the last commit.
 3. Fetch the diff and changed files. Diffs over 60k characters are cut; Gruncle reviews the first part
    and complains about the size.
-4. Call `REVIEW_MODEL` with the prompt in `prompts/gruncle.md`, the repo's grudges, and the diff (each
+4. Call the review model with the prompt in `prompts/gruncle.md`, the repo's grudges, and the diff (each
    line labeled with its new-file line number). The reply is JSON-only and validated:
-   `{ opener, findings: [{ category, severity, locations: [{ file, line }], problem, grumble, price }], verdict }`.
+   `{ summary, findings: [{ category, severity, locations: [{ file, line }], problem, grumble, fix, price }], verdict }`.
    The model reports every bug, one finding per category with all its locations.
 5. Fill the bill: at most 5 line items, one per category. Secrets, injection and null-access go on first,
    then the rest by severity. Anything that doesn't fit is listed under "Also spotted, not billed"
@@ -110,7 +153,8 @@ catch-up runs on every trigger that can follow a wake:
 | `resume` | a 5s timer sees more than 15s pass between ticks: the Sprite was paused |
 | `interval` | every minute while awake |
 
-A catch-up reviews open PRs, in repos Gruncle has reviewed before, whose head SHA is not reviewed yet.
+A catch-up reviews open PRs, in watched repos (or, on installs from before `gruncle watch`, repos with a
+reviewed PR), whose head SHA is not reviewed yet.
 It holds a Sprite task until those reviews have posted, then releases it, and appends one line to
 `~/gruncle-data/events.log`:
 
@@ -121,22 +165,15 @@ It holds a Sprite task until those reviews have posted, then releases it, and ap
 The webhook handler replies 202 as soon as the signature checks out, before parsing the event, and the
 server listens before gateway discovery finishes, so a request that wakes the Sprite is answered at once.
 
-## Model providers
+## Uninstall
 
-Gruncle reviews with whichever model connector the Sprite has, found in `/v1/gateway/list` by the
-provider in `gateway_base_url`, in this order:
+```sh
+sprite exec -- gruncle unwatch --all     # removes the webhooks from your repos
+sprite destroy gruncle                   # deletes the Sprite and everything on it
+```
 
-| Provider | API shape | Default model |
-|---|---|---|
-| `anthropic` | Anthropic Messages, JSON schema enforced by the API | `claude-sonnet-5-5` |
-| `openrouter` | OpenAI-compatible chat completions | newest `anthropic/claude-sonnet*` in the account's model list |
-| `ollama` | OpenAI-compatible chat completions | strongest coding model in the account's list (qwen3-coder, deepseek-v3, kimi-k2, …) |
-
-`REVIEW_PROVIDER` picks a provider when several are connected; `REVIEW_MODEL` overrides the model.
-The startup log says which is in use (`model: anthropic / claude-sonnet-5-5 (default)`). On the
-OpenAI-compatible APIs, Gruncle asks for a JSON schema, falls back to JSON mode, then to plain output
-(remembering what the endpoint accepts), and strips code fences; the same validation and retries apply.
-`npm run review-check` runs the planted-bug check through every connected provider, side by side.
+To keep the Sprite and remove only Gruncle: `gruncle unwatch --all`, then
+`sprite-env services delete gruncle` and `rm -rf ~/gruncle ~/gruncle-data ~/.local/bin/gruncle`.
 
 ## Layout
 
@@ -145,34 +182,31 @@ OpenAI-compatible APIs, Gruncle asks for a JSON schema, falls back to JSON mode,
 | `install.sh` | Installer: code, dependencies, secrets, connector check, service, CLI, public URL |
 | `src/cli.ts`, `bin/gruncle` | The `gruncle` command |
 | `src/server.ts` | HTTP service: `POST /webhook`, `POST /poll`, `GET /health`, catch-up |
-| `src/gateway.ts` | Finds the GitHub and Anthropic base URLs in `/v1/gateway/list` by provider path |
+| `src/gateway.ts` | Finds the GitHub and model connectors in `/v1/gateway/list` by provider path |
 | `src/github.ts` | PR diff, changed files, open PRs, posting the comment |
 | `src/model.ts` | Provider detection and the two API shapes (Anthropic Messages, OpenAI-compatible) |
 | `src/review.ts` | Model call, JSON validation, merge by category, fill the 5-item bill, price caps |
 | `src/format.ts` | Review JSON to the invoice comment |
-| `src/store.ts` | `state.json` and `grudges.json` in `~/gruncle-data` |
+| `src/store.ts` | `state.json`, `grudges.json`, `watched.json`, `reviews.jsonl`, `events.log` in `~/gruncle-data` |
 | `src/hold.ts` | Sprite Tasks API hold on `/.sprite/api.sock` |
 | `src/pipeline.ts` | Steps 2–6 above |
 | `prompts/gruncle.md` | System prompt |
 | `test/e2e.test.ts` | The one test (end-to-end) |
 | `test/fixtures/` | Sources for the `gruncle-test` branches |
 
-## Setup on the Sprite
+## Manual setup
+
+`install.sh` does all of this; by hand it is: clone to `~/gruncle`, `npm install`, a `.env` with
+`WEBHOOK_SECRET` and `POLL_SECRET` (from `openssl rand -hex 32`; optional `REVIEW_PROVIDER`,
+`REVIEW_MODEL`, `GRUNCLE_ALLOWED_AUTHORS`), then
 
 ```sh
-npm install
-# .env (gitignored): WEBHOOK_SECRET, POLL_SECRET (from `openssl rand -hex 32`); optional REVIEW_PROVIDER, REVIEW_MODEL
-sprite-env services create gruncle --dir /home/sprite/gruncle \
-  --cmd /home/sprite/gruncle/node_modules/.bin/tsx \
-  --args --env-file=/home/sprite/gruncle/.env,src/server.ts --http-port 8080
+sprite-env services create gruncle --dir ~/gruncle --cmd ~/gruncle/node_modules/.bin/tsx \
+  --args --env-file=$HOME/gruncle/.env,src/server.ts --http-port 8080
 ```
 
-The service refuses to start if a variable is missing or either gateway connector is absent. The Sprite
-URL must be public (`sprite -s gruncle config update --url-auth public`) for GitHub to reach it;
-everything except `/health` is protected by a secret.
-
-Webhook on each repo to review: URL `https://gruncle-b622f.sprites.app/webhook`, content type
-`application/json`, secret = `WEBHOOK_SECRET`, events: Pull requests.
+The service refuses to start without the GitHub connector or a usable model. The Sprite URL must be
+public for GitHub to reach it; everything except `/health` is protected by a secret.
 
 ## Endpoints
 
@@ -190,6 +224,9 @@ Webhook on each repo to review: URL `https://gruncle-b622f.sprites.app/webhook`,
   into the prompt; repeat offenses are labeled on the invoice and cost double.
   Prices are clamped in code to the severity's range (critical $150–400, major $60–150, minor $15–60),
   times 2 for a repeat offense, however many times it has happened.
+- `watched.json`: repos `gruncle watch` added, with their webhook ids; the catch-up covers these.
+- `reviews.jsonl`: one line per posted review (score, findings, total, provider, model, tokens, time,
+  comment URL), read by `gruncle status`.
 - `events.log`: one line per catch-up run (time, reason, PRs found, PRs reviewed); one line per detected
   pause (`resume paused=Ns holds_during_pause=[...] tasks_now=[...]`, flagged `PAUSED_DESPITE_HOLD` if
   the Sprite paused while this process held a task); and any Sprite hold that fails to create, refresh or
@@ -213,8 +250,8 @@ idempotent and resets a branch only if it drifted. The e2e test runs it first.
 
 | Command | What it does |
 |---|---|
-| `npm run smoke` | Finds both connectors, lists your repos, gets a one-line model reply |
-| `npm run review-check` | Reviews a hardcoded diff with 3 planted bugs; fails unless all 3 are found |
+| `npm run smoke` | Finds the connectors, lists your repos, gets a one-line reply from the review model |
+| `npm run review-check [-- provider]` | Reviews a hardcoded diff with 3 planted bugs through every connected provider, side by side; fails unless all 3 are found |
 | `npm run pr-check -- owner/repo#123` | Reviews a real PR as the service would (grudges, prices) and prints the comment; posts nothing |
 | `npm run post-review -- owner/repo#123` | Reviews a PR and posts the comment |
 | `npm run fixtures` | Builds the `gruncle-test` branches |

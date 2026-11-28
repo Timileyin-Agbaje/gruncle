@@ -2,9 +2,9 @@
 // list, post the comment (or revise Gruncle's existing one: one comment per PR), then record the SHA
 // and update the grudges.
 import { billFromComment, COMMENT_MARKER, formatComment, invoiceTotal, roadworthiness, shaFromComment } from "./format.ts";
-import { bigDiffNote, findComment, getPr, getPrDiff, lineLink, upsertComment, type ExistingComment, type PrRef } from "./github.ts";
+import { authorAllowed, bigDiffNote, findComment, getPr, getPrDiff, lineLink, upsertComment, type ExistingComment, type PrRef } from "./github.ts";
 import { enforcePrices, review, type Review } from "./review.ts";
-import { getGrudges, grudgeNote, lastReviewedSha, logReview, markReviewed, priorGrudges, recordGrudges, withReview } from "./store.ts";
+import { getGrudges, grudgeNote, lastReviewedSha, logEvent, logReview, markReviewed, priorGrudges, recordGrudges, withReview } from "./store.ts";
 
 export type RunResult =
   | { status: "skipped"; reason: string; headSha: string }
@@ -66,8 +66,14 @@ export async function reviewPullRequest(pr: PrRef, headSha?: string): Promise<Ru
     return await oneAtATime(prKey, async (): Promise<RunResult> => {
       // While this waited its turn, the review ahead may have covered it, or newer commits may have landed.
       if ((await lastReviewedSha(pr)) === sha) return { status: "skipped", reason: "already reviewed this SHA", headSha: sha };
+      const info = await getPr(pr);
+      if (!(await authorAllowed(info.author))) {
+        const reason = `author @${info.author} is not on GRUNCLE_ALLOWED_AUTHORS`;
+        await logEvent(`ignored ${prKey}@${sha.slice(0, 7)}: ${reason}`);
+        return { status: "skipped", reason, headSha: sha };
+      }
       const superseded = async () => (await getPr(pr)).headSha !== sha;
-      if (await superseded()) return { status: "skipped", reason: "superseded by a newer commit", headSha: sha };
+      if (info.headSha !== sha) return { status: "skipped", reason: "superseded by a newer commit", headSha: sha };
       const started = Date.now();
       const { review: r, body, existing, repeats } = await prepareReview(pr, sha);
       // Checked again just before posting: a push during the review means a newer review is coming
