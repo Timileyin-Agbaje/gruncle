@@ -4,6 +4,7 @@
 //   2. Same for bugs-2, and check the comment holds the missing-await grudge from step 1.
 // Run on the Sprite: npm test
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -12,7 +13,8 @@ import { COMMENT_MARKER } from "../src/format.ts";
 import { gateway } from "../src/gateway.ts";
 import { DATA_DIR } from "../src/store.ts";
 
-const SERVICE_URL = "https://gruncle-b622f.sprites.app";
+const SERVICE_URL: string =
+  process.env.GRUNCLE_URL ?? JSON.parse(execFileSync("sprite-env", ["info"], { encoding: "utf8" })).sprite_url;
 const GRUDGES = join(DATA_DIR, "grudges.json");
 const REPO_KEY = TEST_REPO.toLowerCase();
 const COMMENT_TIMEOUT_MS = 120_000;

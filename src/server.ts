@@ -4,10 +4,12 @@ import { gateway } from "./gateway.ts";
 import { getOpenPrs, parsePrRef, type PrRef } from "./github.ts";
 import { withHold } from "./hold.ts";
 import { reviewPullRequest } from "./pipeline.ts";
+import { knownRepos, lastReviewedSha } from "./store.ts";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const MAX_BODY = 10 * 1024 * 1024; // GitHub caps webhook payloads at 25 MB; PR events are far smaller.
 const REVIEW_ACTIONS = new Set(["opened", "reopened", "synchronize"]);
+const RECONCILE_EVERY_MS = 5 * 60 * 1000;
 
 function requireEnv(name: string): string {
   const v = process.env[name];
@@ -66,6 +68,27 @@ function reviewInBackground(pr: PrRef, headSha?: string): void {
       else console.log(`review ${label}@${r.headSha.slice(0, 7)}: skipped (${r.reason})`);
     })
     .catch((err) => console.error(`review ${label} failed:`, err instanceof Error ? err.message : err));
+}
+
+/**
+ * GitHub does not retry a failed webhook delivery, so a dropped one would leave a PR unreviewed.
+ * Catch up: for every repo Gruncle has reviewed before, review open PRs whose head SHA is new.
+ * Runs at startup (a missed delivery is often followed by a wake) and every few minutes while up.
+ */
+async function reconcile(): Promise<void> {
+  for (const full of await knownRepos()) {
+    const [owner, repo] = full.split("/");
+    try {
+      for (const pr of await getOpenPrs(owner, repo)) {
+        if ((await lastReviewedSha(pr)) !== pr.headSha) {
+          console.log(`reconcile: ${full}#${pr.number}@${pr.headSha.slice(0, 7)} not reviewed yet`);
+          reviewInBackground(pr, pr.headSha);
+        }
+      }
+    } catch (err) {
+      console.error(`reconcile ${full} failed:`, err instanceof Error ? err.message : err);
+    }
+  }
 }
 
 async function handleWebhook(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -149,7 +172,12 @@ try {
   process.exit(1);
 }
 
-server.listen(PORT, () => console.log(`gruncle listening on :${PORT}`));
+server.listen(PORT, () => {
+  console.log(`gruncle listening on :${PORT}`);
+  const runReconcile = () => reconcile().catch((err) => console.error("reconcile failed:", err));
+  setTimeout(runReconcile, 5_000).unref();
+  setInterval(runReconcile, RECONCILE_EVERY_MS).unref();
+});
 
 // Exit cleanly on SIGTERM/SIGINT (Sprite sleep or `services stop`) so the service is
 // recorded as stopped, not failed, and the proxy can start it again on the next request.

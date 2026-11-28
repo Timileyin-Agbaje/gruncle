@@ -48,6 +48,12 @@ export async function lastReviewedSha(pr: PrRef): Promise<string | undefined> {
   return (await readJson<Record<string, string>>(STATE))[prKey(pr)];
 }
 
+/** Repos ("owner/repo", lowercase) that Gruncle has reviewed at least one PR in. */
+export async function knownRepos(): Promise<string[]> {
+  const keys = Object.keys(await readJson<Record<string, string>>(STATE));
+  return [...new Set(keys.map((k) => k.split("#")[0]))].sort();
+}
+
 export function markReviewed(pr: PrRef, sha: string): Promise<void> {
   return update<Record<string, string>>(STATE, (s) => {
     s[prKey(pr)] = sha;

@@ -132,7 +132,7 @@ export function lineUrl(pr: PrRef, sha: string) {
     `https://github.com/${pr.owner}/${pr.repo}/blob/${sha}/${file.split("/").map(encodeURIComponent).join("/")}#L${line}`;
 }
 
-export async function getOpenPrs(owner: string, repo: string): Promise<PrRef[]> {
-  const prs = await ghJson<{ number: number }[]>(`/repos/${owner}/${repo}/pulls?state=open&per_page=100`);
-  return prs.map((p) => ({ owner, repo, number: p.number }));
+export async function getOpenPrs(owner: string, repo: string): Promise<(PrRef & { headSha: string })[]> {
+  const prs = await ghJson<{ number: number; head: { sha: string } }[]>(`/repos/${owner}/${repo}/pulls?state=open&per_page=100`);
+  return prs.map((p) => ({ owner, repo, number: p.number, headSha: p.head.sha }));
 }
