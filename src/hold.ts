@@ -12,16 +12,20 @@ import { randomBytes } from "node:crypto";
 import { request } from "node:http";
 import { logEvent } from "./store.ts";
 
-const SOCKET = "/.sprite/api.sock";
+const SOCKET = process.env.SPRITE_API_SOCKET ?? "/.sprite/api.sock"; // override only for tests
 const HEARTBEAT_MS = 10_000;
 const HOLD_EXPIRE = "2m";
 
-/** Holds this process believes are live: name -> when it was taken. */
-const active = new Map<string, number>();
+/** Unreleased holds this process has, with when the Tasks API first confirmed each one (null: not yet). */
+const active = new Map<string, number | null>();
 
-/** Names of the holds this process currently has (for pause diagnostics). */
-export function activeHolds(): string[] {
-  return [...active.keys()];
+/**
+ * Holds that were confirmed live at or before `t` and have not been released: if the Sprite paused
+ * after `t`, these were live when it paused. Holds created after a wake, or never confirmed (their
+ * create failed), are not included.
+ */
+export function holdsConfirmedBy(t: number): string[] {
+  return [...active].filter(([, at]) => at !== null && at <= t).map(([name]) => name);
 }
 
 /** Task names the Sprite runtime currently lists. */
@@ -81,30 +85,45 @@ export async function withHold<T>(label: string, fn: () => Promise<T>): Promise<
   // Task names may contain only lowercase letters, numbers, and dashes.
   const base = label.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90);
   const name = `${base}-${randomBytes(3).toString("hex")}`;
-  active.set(name, Date.now());
+  active.set(name, null);
+  const confirmed = () => {
+    if (active.get(name) === null) active.set(name, Date.now());
+  };
 
-  let everHeld = false;
   const failed = await assertHold(name);
-  everHeld ||= !failed;
   if (failed) report(`hold ${name}: create failed: ${failed}`);
   else {
+    confirmed();
     const check = await call("GET", `/v1/tasks/${name}`).catch((e) => ({ status: 0, text: String(e) }));
     if (check.status !== 200) report(`hold ${name}: created but not listed: ${check.status} ${check.text.trim()}`);
   }
+
+  // One refresh at a time; none after release begins. The pending one is awaited before the DELETE,
+  // or a late PUT would recreate the hold and keep the Sprite awake for nothing.
+  let released = false;
+  let pending: Promise<void> | null = null;
   const beat = setInterval(() => {
-    void assertHold(name).then((err) => {
-      if (err) report(`hold ${name}: refresh failed: ${err}`);
-      else everHeld = true;
-    });
+    if (released || pending) return;
+    pending = assertHold(name)
+      .then((err) => {
+        if (err) report(`hold ${name}: refresh failed: ${err}`);
+        else confirmed();
+      })
+      .finally(() => {
+        pending = null;
+      });
   }, HEARTBEAT_MS);
 
   try {
     return await fn();
   } finally {
+    released = true;
     clearInterval(beat);
+    await pending;
+    const everHeld = active.get(name) !== null;
     active.delete(name);
     const r = await call("DELETE", `/v1/tasks/${name}`).catch((e) => ({ status: 0, text: String(e) }));
-    // 404 after a successful create means the hold vanished while its work was still running.
+    // 404 after a confirmed hold means it vanished while its work was still running.
     if (r.status === 404 && everHeld) report(`hold ${name}: was gone before release (expired or dropped)`);
     else if (r.status !== 204 && r.status !== 200 && r.status !== 404) report(`hold ${name}: release failed: ${r.status} ${r.text.trim()}`);
   }
