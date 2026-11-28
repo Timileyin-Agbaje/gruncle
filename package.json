@@ -11,7 +11,8 @@
     "smoke": "tsx --env-file=.env scripts/smoke.ts",
     "review-check": "tsx --env-file=.env scripts/review-check.ts",
     "pr-check": "tsx --env-file=.env scripts/pr-check.ts",
-    "post-review": "tsx --env-file=.env scripts/post-review.ts"
+    "post-review": "tsx --env-file=.env scripts/post-review.ts",
+    "fixtures": "tsx --env-file=.env scripts/fixtures.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

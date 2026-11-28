@@ -26,6 +26,15 @@ Diffs over 60k characters are cut; Gruncle reviews the first part and complains 
 
 `npm run post-review -- owner/repo#123` reviews a PR and posts one Gruncle comment on it.
 
+## Test repo
+
+[`gruncle-test`](https://github.com/Timileyin-Agbaje/gruncle-test) has a webhook to this service and two
+fixture branches built from `test/fixtures/` by `npm run fixtures` (idempotent; resets a branch only
+if it drifted from its fixture on top of `main`):
+
+- `bugs-1`: fetch result used without `await`, API key string in source, `i <= items.length` loop
+- `bugs-2`: another missing `await`, `users.find(...).name` with no check, `JSON.parse` on the request body with no `try`
+
 ## Endpoints
 
 - `POST /webhook`: GitHub `pull_request` events (opened, reopened, synchronize). The
