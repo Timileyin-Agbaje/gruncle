@@ -130,3 +130,89 @@ export async function logEvent(line: string): Promise<void> {
     console.error(`store: cannot write ${EVENTS}: ${err}`);
   }
 }
+
+// ---------------------------------------------------------------- watched repos (gruncle watch)
+
+const WATCHED = join(DATA_DIR, "watched.json");
+
+/** A repo Gruncle watches: its webhook id on GitHub. */
+export interface Watched {
+  hookId: number;
+  since: string;
+}
+
+export async function getWatched(): Promise<Record<string, Watched>> {
+  return readJson<Record<string, Watched>>(WATCHED);
+}
+
+export function setWatched(repo: string, w: Watched | null): Promise<void> {
+  return update<Record<string, Watched>>(WATCHED, (all) => {
+    if (w) all[repo.toLowerCase()] = w;
+    else delete all[repo.toLowerCase()];
+  });
+}
+
+/**
+ * Repos the catch-up looks after: the watched repos once `gruncle watch` has been used (so an
+ * unwatched repo is left alone), else every repo with a reviewed PR (installs from before watch).
+ */
+export async function catchUpRepos(): Promise<string[]> {
+  try {
+    await readFile(WATCHED, "utf8");
+    return Object.keys(await getWatched()).sort();
+  } catch {
+    return knownRepos();
+  }
+}
+
+/** Clear a repo's grudges (gruncle forgive). Returns what was forgiven. */
+export async function forgive(repo: string): Promise<RepoGrudges> {
+  let old: RepoGrudges = {};
+  await update<Record<string, RepoGrudges>>(GRUDGES, (all) => {
+    old = all[repo.toLowerCase()] ?? {};
+    delete all[repo.toLowerCase()];
+  });
+  return old;
+}
+
+export async function repoGrudges(repo: string): Promise<RepoGrudges> {
+  return (await readJson<Record<string, RepoGrudges>>(GRUDGES))[repo.toLowerCase()] ?? {};
+}
+
+// ---------------------------------------------------------------- review history (gruncle status)
+
+const REVIEWS = join(DATA_DIR, "reviews.jsonl");
+
+export interface ReviewRecord {
+  at: string;
+  pr: string;
+  sha: string;
+  status: "posted" | "revised";
+  score: number;
+  findings: number;
+  total: number;
+  provider?: string;
+  model?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  seconds: number;
+  url?: string;
+}
+
+export async function logReview(r: ReviewRecord): Promise<void> {
+  try {
+    await mkdir(DATA_DIR, { recursive: true });
+    await appendFile(REVIEWS, JSON.stringify(r) + "\n");
+  } catch (err) {
+    console.error(`store: cannot write ${REVIEWS}: ${err}`);
+  }
+}
+
+export async function recentReviews(n: number): Promise<ReviewRecord[]> {
+  try {
+    const lines = (await readFile(REVIEWS, "utf8")).trim().split("\n").filter(Boolean);
+    return lines.slice(-n).map((l) => JSON.parse(l) as ReviewRecord);
+  } catch {
+    return [];
+  }
+}

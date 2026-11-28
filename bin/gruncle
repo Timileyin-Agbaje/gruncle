@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# The gruncle command: runs src/cli.ts with this install's .env.
+set -euo pipefail
+GRUNCLE_HOME="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+exec "$GRUNCLE_HOME/node_modules/.bin/tsx" --env-file="$GRUNCLE_HOME/.env" "$GRUNCLE_HOME/src/cli.ts" "$@"
