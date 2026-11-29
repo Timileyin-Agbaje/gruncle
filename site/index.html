@@ -9,7 +9,8 @@
 <meta name="theme-color" content="#F4E4A1">
 <meta property="og:title" content="Gruncle">
 <meta property="og:description" content="Code review from your grumpiest relative. Runs on your own Fly.io Sprite.">
-<meta property="og:image" content="/og.png">
+<meta property="og:image" content="https://gruncle.vercel.app/og.png">
+<meta property="og:url" content="https://gruncle.vercel.app/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,6 +33,15 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 .stamp{animation:stamp 160ms var(--ease-out) 1250ms both}
 @keyframes print{from{transform:translateY(-100%)}to{transform:translateY(0)}}
 @keyframes stamp{from{opacity:0;transform:rotate(-9deg) scale(1.15)}to{opacity:1;transform:rotate(-9deg) scale(1)}}
+.sprite-badge{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 18px 0 10px;border-radius:999px;background:#6D42E8;color:#FFFFFF;font-weight:600;font-size:15px;text-decoration:none;transition:transform 120ms var(--ease-out),background-color 150ms ease}
+.sprite-badge:hover{background:#5A31D6;color:#FFFFFF}
+.sprite-badge:active{transform:scale(0.97)}
+.sb-face{position:relative;width:26px;height:26px;border-radius:8px;background:#EDE7FF;display:flex;align-items:center;justify-content:center;gap:5px}
+.sb-eye{width:6px;height:2px;border-radius:2px;background:#2A1A66;transition:height 180ms var(--ease-out)}
+.sprite-badge:hover .sb-eye,.sprite-badge:focus-visible .sb-eye{height:7px}
+.sb-z{position:absolute;top:-10px;right:-8px;font:700 12px Archivo,system-ui,sans-serif;color:#EDE7FF;transition:opacity 150ms ease,transform 180ms var(--ease-out)}
+.sprite-badge:hover .sb-z,.sprite-badge:focus-visible .sb-z{opacity:0;transform:translateY(-4px)}
+@media (prefers-reduced-motion: reduce){.sb-eye,.sb-z,.sprite-badge{transition:none}}
 @media (prefers-reduced-motion: reduce){.receipt,.stamp{animation:none}}
 </style>
 <style>html{scroll-behavior:smooth}@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}</style>
@@ -53,7 +63,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 
 <section id="top" style="max-width: 1180px; margin: 0 auto; padding: 48px 32px 96px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 56px; align-items: start">
 <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px">
-<h1 style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(76px, 11vw, 150px); line-height: 0.9; letter-spacing: 2px">GRUNCLE</h1>
+<h1 style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(60px, 7.2vw, 96px); line-height: 0.9; letter-spacing: 2px; white-space: nowrap">GRUNCLE</h1>
 <p style="margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 600; line-height: 1.2; max-width: 18ch">Code review from your grumpiest relative.</p>
 <p style="margin: 0; max-width: 46ch; color: #4E4427">He lives on your own Fly.io Sprite, reads every pull request, and sends you an itemized bill for the bugs. Repeat offenses cost double. Fixed bugs get stamped paid.</p>
 <div style="display: flex; gap: 14px; flex-wrap: wrap">
@@ -61,6 +71,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 <a class="btn btn-ghost" href="https://github.com/Timileyin-Agbaje/gruncle-test/pull/22" style="display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border-radius: 12px; border: 2px solid #1F1B16; color: #1F1B16; font-weight: 600">See a real review</a>
 </div>
 <p style="margin: 0; font-size: 16px; color: #4E4427">Reviews land in about 10 seconds. A fresh install takes about 30.</p>
+<div><a class="sprite-badge" href="https://sprites.dev"><span class="sb-face" aria-hidden="true"><span class="sb-eye"></span><span class="sb-eye"></span><span class="sb-z">z</span></span>Runs on Fly.io Sprites</a></div>
 </div>
 
 <div style="display: flex; flex-direction: column; align-items: center">
@@ -242,6 +253,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 <div style="display: flex; flex-direction: column; gap: 16px">
 <h2 style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(36px, 5vw, 56px); line-height: 1.05">How he runs on a Sprite</h2>
 <p style="margin: 0; max-width: 52ch; color: #D9CFA8">A Sprite sleeps when nobody needs it. Most of the engineering is about waking up reliably and staying awake exactly as long as the work takes.</p>
+<div><a class="sprite-badge" href="https://sprites.dev"><span class="sb-face" aria-hidden="true"><span class="sb-eye"></span><span class="sb-eye"></span><span class="sb-z">z</span></span>Runs on Fly.io Sprites</a></div>
 </div>
 <dl style="margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 32px 48px">
 <div><dt style="font-weight: 700; color: #FCFBF7; font-size: 20px">A real service</dt><dd style="margin: 6px 0 0; color: #D9CFA8">The Sprite owns the process and restarts it after a cold wake. Nothing is started by hand.</dd></div>
