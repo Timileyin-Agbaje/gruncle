@@ -99,7 +99,9 @@ list of logins, or `*` for everyone. Ignored PRs are logged to `~/gruncle-data/e
 4. Call the review model with the prompt in `prompts/gruncle.md`, the repo's grudges, and the diff (each
    line labeled with its new-file line number). The reply is JSON-only and validated:
    `{ summary, findings: [{ category, severity, locations: [{ file, line }], problem, grumble, fix, price }], verdict }`.
-   The model reports every bug, one finding per category with all its locations.
+   The model reports every bug, one finding per category with all its locations. Unusable locations
+   are dropped (and logged with what the model sent); if every billed finding ends up with none, the
+   model is asked once more before the bill is posted.
 5. Fill the bill: at most 5 line items, one per category. Secrets, injection and null-access go on first,
    then the rest by severity. Anything that doesn't fit is listed under "Also spotted, not billed"
    (category and links only), never dropped. Duplicate categories are merged in code as a backstop.
