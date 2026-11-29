@@ -52,10 +52,12 @@ export function billFromComment(body: string): BillItem[] {
 }
 
 /**
- * The icon in the comment's title, from the main branch, so every install (adopters' too) shows the
- * same one. align="top" sits it level with the title text: GitHub keeps legacy align but strips CSS.
+ * The icon in the comment's title: the small-size version (docs/icon-small.svg, thicker features,
+ * 3 teeth) that still reads as a face at 28px. From the main branch, so every install (adopters' too)
+ * shows the same one. align="top" sits it level with the title text: GitHub keeps legacy align but
+ * strips CSS.
  */
-export const ICON_URL = "https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/docs/icon.png";
+export const ICON_URL = "https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/docs/icon-small.png";
 const ICON = `<img src="${ICON_URL}" width="28" height="28" alt="" align="top">`;
 
 const SEVERITY_MARK: Record<Severity, string> = { critical: "🔴", major: "🟠", minor: "🟡" };
