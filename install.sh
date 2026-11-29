@@ -67,15 +67,15 @@ const conns = (await res.json()).connections ?? [];
 const has = (p) => conns.some((c) => (c.gateway_base_url ?? "").includes(`/gateway/${p}/`));
 const account = conns.map((c) => /\/account\/([^/]+)\//.exec(c.request_scopes_url ?? c.manage_url ?? "")?.[1]).find(Boolean);
 const link = (p) => account ? `https://sprites.dev/account/${account}/connect/${p}` : "https://sprites.dev → Account → Connectors";
-const models = ["anthropic", "openrouter", "ollama"].filter(has);
-console.log(JSON.stringify({ github: has("github"), models, links: { github: link("github"), anthropic: link("anthropic"), openrouter: link("openrouter"), ollama: link("ollama") } }));
+const models = ["anthropic", "openai", "ollama", "openrouter"].filter(has);
+console.log(JSON.stringify({ github: has("github"), models, links: { github: link("github"), anthropic: link("anthropic"), openai: link("openai"), ollama: link("ollama") } }));
 ' 2>>"$LOG")"
 field() { node -e 'const o=JSON.parse(process.argv[1]); const v=process.argv[2].split(".").reduce((a,k)=>a?.[k],o); console.log(Array.isArray(v)?v.join(", "):v ?? "")' "$CHECK" "$1"; }
 if [ -n "$(field error)" ]; then fail "Connectors: $(field error)" "gateway calls only work inside a Sprite; rerun there"; stop; fi
 conn_ok=1
 if [ "$(field github)" = "true" ]; then ok "GitHub connector"; else fail "GitHub connector: not set up" "connect GitHub at $(field links.github), then rerun"; conn_ok=0; fi
 if [ -n "$(field models)" ]; then ok "Model connector" "$(field models)"
-else fail "Model connector: none" "connect one of: Anthropic $(field links.anthropic) · OpenRouter $(field links.openrouter) · Ollama $(field links.ollama); then rerun"; conn_ok=0; fi
+else fail "Model connector: none" "connect one of: Anthropic $(field links.anthropic) · OpenAI $(field links.openai) · Ollama $(field links.ollama); then rerun"; conn_ok=0; fi
 [ "$conn_ok" = 1 ] || stop
 
 # 6. Service.

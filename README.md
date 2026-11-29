@@ -11,7 +11,7 @@ A code reviewer who acts like a grumpy American great-uncle: one comment per PR,
 ## Adopt your own Gruncle in 3 commands
 
 You need a [Fly.io](https://fly.io) account with the `sprite` CLI, and two connectors on your account
-(sprites.dev → Connectors): **GitHub**, and one model provider: **Anthropic**, **OpenRouter** or **Ollama**.
+(sprites.dev → Connectors): **GitHub**, and one model provider: **Anthropic**, **OpenAI** or **Ollama**.
 
 ```sh
 sprite create --skip-console gruncle && sprite use gruncle
@@ -47,11 +47,13 @@ Run inside the Sprite (`sprite exec -- gruncle …`, or a `sprite console`).
 Gruncle reviews with whichever model connector the Sprite has, found in `/v1/gateway/list` by the
 provider in `gateway_base_url`, in this order:
 
-| Provider | API shape | Default model |
-|---|---|---|
-| `anthropic` | Anthropic Messages, JSON schema enforced by the API | `claude-sonnet-5-5` |
-| `openrouter` | OpenAI-compatible chat completions | newest `anthropic/claude-sonnet*` in the account's model list |
-| `ollama` | OpenAI-compatible chat completions | strongest coding model in the account's list (qwen3-coder, deepseek-v3, kimi-k2, …) |
+| Provider | API shape | Default model | Tested |
+|---|---|---|---|
+| `anthropic` | Anthropic Messages, JSON schema enforced by the API | `claude-sonnet-5-5` | ✓ live: this repo's own reviews and tests |
+| `openai` | OpenAI chat completions, structured outputs (`json_schema`) | newest flagship GPT in the account's live model list, preferring ones with structured outputs | not yet against the live API (against a fake API that behaves like it) |
+| `ollama` | OpenAI-compatible chat completions | strongest coding model in the account's list (qwen3-coder, deepseek-v3, kimi-k2, …) | not yet against the live API (against a fake API) |
+
+Reviewing with a different model family than the one that wrote the code catches different mistakes.
 
 `REVIEW_PROVIDER` picks a provider when several are connected; `REVIEW_MODEL` overrides the model
 (both in `~/gruncle/.env`, then `gruncle update`). The startup log and `gruncle status` say which is in

@@ -1,9 +1,9 @@
 // The review model, behind one interface over two API shapes:
 //   - Anthropic Messages (anthropic connector)
-//   - OpenAI-compatible chat completions (openrouter and ollama connectors)
-// Provider: REVIEW_PROVIDER, else the first connected of anthropic, openrouter, ollama.
-// Model: REVIEW_MODEL, else a default for the provider (picked from the account's model list for
-// openrouter and ollama).
+//   - OpenAI-compatible chat completions (openai, ollama and openrouter connectors)
+// Provider: REVIEW_PROVIDER, else the first connected of anthropic, openai, ollama, openrouter.
+// Model: REVIEW_MODEL, else a default for the provider (picked from the account's live model list
+// for openai, ollama and openrouter).
 import { fetchRetry, gateway, MODEL_PROVIDERS, type ModelProvider } from "./gateway.ts";
 
 export interface Completion {
@@ -62,9 +62,31 @@ export async function modelFor(provider: ModelProvider, override?: string): Prom
   const api = await openAICompatibleApi(provider, base);
   if (override) return openAICompatible(provider, api, override, "REVIEW_MODEL");
   const ids = await api.modelIds();
-  const picked = provider === "openrouter" ? pickOpenRouterSonnet(ids) : pickOllamaCoder(ids);
+  const picked = provider === "openai" ? pickOpenAIFlagship(ids) : provider === "openrouter" ? pickOpenRouterSonnet(ids) : pickOllamaCoder(ids);
   if (!picked) throw new Error(`model: no suitable default on ${provider}; set REVIEW_MODEL (available: ${ids.slice(0, 15).join(", ")}${ids.length > 15 ? ", …" : ""})`);
   return openAICompatible(provider, api, picked, `picked from the account's ${ids.length} models`);
+}
+
+/** OpenAI ids that aren't the general-purpose flagship chat model. */
+const OPENAI_NOT_FLAGSHIP = /mini|nano|audio|realtime|search|transcribe|tts|image|instruct|codex|oss|preview|pro\b|chat-latest|embedding|moderation/i;
+
+/**
+ * The newest flagship GPT in the account's live model list (gpt-5.1 over gpt-5 over gpt-4.1 …),
+ * preferring models that support structured outputs (gpt-4o, gpt-4.1 and later) and aliases over
+ * dated snapshots (gpt-5 over gpt-5-2025-08-07).
+ */
+export function pickOpenAIFlagship(models: { id: string; created?: number }[]): string | undefined {
+  const version = (id: string) => {
+    const m = /^gpt-(\d+(?:\.\d+)?)(o)?/.exec(id);
+    return m ? Number(m[1]) + (m[2] ? 0.05 : 0) : 0; // gpt-4o sits just above gpt-4
+  };
+  const structured = (id: string) => version(id) >= 4.05;
+  const dated = (id: string) => /-\d{4}-\d{2}-\d{2}$/.test(id);
+  const gpt = models.filter((m) => /^gpt-\d/.test(m.id) && !OPENAI_NOT_FLAGSHIP.test(m.id));
+  const pool = gpt.some((m) => !dated(m.id)) ? gpt.filter((m) => !dated(m.id)) : gpt;
+  return pool.sort(
+    (a, b) => Number(structured(b.id)) - Number(structured(a.id)) || version(b.id) - version(a.id) || (b.created ?? 0) - (a.created ?? 0),
+  )[0]?.id;
 }
 
 /** The newest Claude Sonnet on OpenRouter, from its live model list (ids like anthropic/claude-sonnet-5.5). */
@@ -134,7 +156,7 @@ interface OpenAIApi {
  * so probe the model list under each candidate prefix and keep the first that answers.
  */
 async function openAICompatibleApi(provider: ModelProvider, base: string): Promise<OpenAIApi> {
-  const candidates = provider === "openrouter" ? ["/api/v1", "/v1", ""] : ["/v1", "/api/v1", ""];
+  const candidates = provider === "openrouter" ? ["/api/v1", "/v1", ""] : provider === "openai" ? ["/v1", ""] : ["/v1", "/api/v1", ""];
   const tried: string[] = [];
   for (const prefix of candidates) {
     const res = await fetchRetry(`${base}${prefix}/models`, { headers: { accept: "application/json" } }).catch((e) => e as Error);
@@ -179,7 +201,8 @@ function openAICompatible(provider: ModelProvider, api: OpenAIApi, modelId: stri
           headers: { "content-type": "application/json", "x-title": "Gruncle" },
           body: JSON.stringify({
             model: modelId,
-            max_tokens: MAX_TOKENS,
+            // OpenAI's current models reject max_tokens and take max_completion_tokens instead.
+            ...(provider === "openai" ? { max_completion_tokens: MAX_TOKENS } : { max_tokens: MAX_TOKENS }),
             messages: [
               { role: "system", content: system },
               { role: "user", content: user },
