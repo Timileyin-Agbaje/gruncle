@@ -43,27 +43,56 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 .sprite-badge:hover .sb-z,.sprite-badge:focus-visible .sb-z{opacity:0;transform:translateY(-4px)}
 @media (prefers-reduced-motion: reduce){.sb-eye,.sb-z,.sprite-badge{transition:none}}
 @media (prefers-reduced-motion: reduce){.receipt,.stamp{animation:none}}
+@media (max-width: 640px){
+.m-hdr{padding:18px 20px!important;gap:8px 16px!important}
+.m-nav{gap:18px!important;font-size:15px!important}
+.m-hero{padding:12px 20px 64px!important;gap:44px!important}
+.m-hero>div:first-child{padding-top:8px!important;gap:22px!important}
+.m-h1{font-size:min(60px,calc((100vw - 40px)/5.8))!important}
+.m-pad{padding:64px 20px 72px!important;gap:40px!important}
+.m-rcpt{font-size:13px!important;padding:28px 18px 20px!important}
+.m-stamp{font-size:22px!important;top:-36px!important}
+.m-rail{padding:0 8px!important;gap:36px!important}
+.m-tnum{font-size:52px!important}
+.m-orderup{font-size:15px!important;right:12px!important;top:60px!important}
+.m-clip{padding:38px 10px 16px!important;box-shadow:6px 6px 0 #1F1B16!important;border-radius:16px!important}
+.m-card{padding:14px 12px 18px!important;font-size:13px!important}
+.m-brow{grid-template-columns:10px minmax(0,1fr) auto auto!important;gap:8px!important;padding:8px 10px!important;min-width:0!important}
+.m-step{padding:12px 8px!important;gap:10px!important}
+.m-code{font-size:13px!important}
+.copy{min-width:68px!important}
+.m-cmd{grid-template-columns:minmax(0,1fr)!important;gap:2px!important;padding:12px 0!important}
+.m-ftr{padding:36px 20px 44px!important}
+}
+@media (max-width: 360px){
+.m-rcpt{font-size:12px!important;padding:24px 14px 18px!important}
+.m-tnum{font-size:46px!important}
+.m-orderup{font-size:13px!important;right:10px!important}
+.m-clip{padding:36px 6px 14px!important}
+.m-card{padding:12px 10px 16px!important}
+.m-brow{padding:8px 8px!important;gap:6px!important}
+}
 </style>
 <style>html{scroll-behavior:smooth}@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}</style>
 </head>
 <body>
 <div style="background: #F4E4A1; color: #1F1B16; font-family: Archivo, system-ui, sans-serif; font-size: 18px; line-height: 1.55">
 
-<header style="max-width: 1180px; margin: 0 auto; padding: 24px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<header class="m-hdr" style="max-width: 1180px; margin: 0 auto; padding: 24px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
 <a href="#top" style="display: flex; align-items: center; gap: 12px; text-decoration: none">
 <svg width="36" height="36" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#1F1B16"></rect><path d="M24 14 H76 V80 L71.67 86 L67.33 80 L63 86 L58.67 80 L54.33 86 L50 80 L45.67 86 L41.33 80 L37 86 L32.67 80 L28.33 86 L24 80 Z" fill="#FCFBF7"></path><path d="M33 31 L46 36" stroke="#1F1B16" stroke-width="5.5" stroke-linecap="round"></path><path d="M54 36 L67 31" stroke="#1F1B16" stroke-width="5.5" stroke-linecap="round"></path><circle cx="40" cy="42" r="2.6" fill="#1F1B16"></circle><circle cx="60" cy="42" r="2.6" fill="#1F1B16"></circle><path d="M30 57 C35 48 45 48 50 52 C55 48 65 48 70 57 C63 55 57 58 50 56 C43 58 37 55 30 57 Z" fill="#1F1B16"></path><path d="M32 68 H52" stroke="#1F1B16" stroke-width="2.6" stroke-linecap="round"></path><path d="M58 68 H68" stroke="#B4322A" stroke-width="3.2" stroke-linecap="round"></path></svg>
 <span style="font-family: 'Alfa Slab One', Georgia, serif; font-size: 22px; letter-spacing: 1px">Gruncle</span>
 </a>
-<nav aria-label="Main" style="display: flex; gap: 24px; flex-wrap: wrap; font-weight: 500; font-size: 16px">
+<nav class="m-nav" aria-label="Main" style="display: flex; gap: 24px; flex-wrap: wrap; font-weight: 500; font-size: 16px">
 <a href="#how">How it works</a>
 <a href="#adopt">Adopt</a>
 <a href="https://github.com/Timileyin-Agbaje/gruncle">GitHub</a>
 </nav>
 </header>
 
-<section id="top" style="max-width: 1180px; margin: 0 auto; padding: 48px 32px 96px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 56px; align-items: start">
+<section id="top" class="m-hero" style="max-width: 1180px; margin: 0 auto; padding: 48px 32px 96px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 56px; align-items: start">
 <div style="display: flex; flex-direction: column; gap: 28px; padding-top: 24px">
-<h1 style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(60px, 7.2vw, 96px); line-height: 0.9; letter-spacing: 2px; white-space: nowrap">GRUNCLE</h1>
+<h1 class="m-h1" style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(60px, 7.2vw, 96px); line-height: 0.9; letter-spacing: 2px; white-space: nowrap">GRUNCLE</h1>
 <p style="margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 600; line-height: 1.2; max-width: 18ch">Code review from your grumpiest relative.</p>
 <p style="margin: 0; max-width: 46ch; color: #4E4427">He lives on your own Fly.io Sprite, reads every pull request, and sends you an itemized bill for the bugs. Repeat offenses cost double. Fixed bugs get stamped paid.</p>
 <div style="display: flex; gap: 14px; flex-wrap: wrap">
@@ -77,7 +106,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 <div style="display: flex; flex-direction: column; align-items: center">
 <div style="width: min(100%, 440px); height: 26px; border-radius: 13px; background: #1F1B16; box-shadow: inset 0 -6px 0 #3A342B"></div>
 <div class="slot" style="width: min(92%, 404px); margin-top: -10px">
-<div class="receipt" style="position: relative; background: #FCFBF7; padding: 34px 28px 22px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; line-height: 1.6; color: #1F1B16">
+<div class="receipt m-rcpt" style="position: relative; background: #FCFBF7; padding: 34px 28px 22px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; line-height: 1.6; color: #1F1B16">
 <div style="text-align: center; font-weight: 600; font-size: 17px">GRUNCLE'S INVOICE</div>
 <div style="text-align: center; color: #5C5348; font-size: 13px">gruncle-test #22, commit 421f67c</div>
 <div style="text-align: center; margin-top: 6px">ROADWORTHINESS 1/5 ▰▱▱▱▱</div>
@@ -89,7 +118,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 <div style="display: flex; gap: 8px"><span>error-handling (repeat)</span><span style="flex-grow: 1; border-bottom: 2px dotted #A89F8C; margin-bottom: 7px"></span><span>$120</span></div>
 <div style="border-top: 2px dashed #1F1B16; margin: 16px 0"></div>
 <div style="position: relative; display: flex; justify-content: space-between; font-weight: 600; font-size: 18px"><span>TOTAL DUE</span><span>$1,340</span>
-<div class="stamp" style="position: absolute; right: -4px; top: -50px; padding: 4px 12px; border: 3px solid #B4322A; border-radius: 8px; color: #B4322A; font-family: 'Alfa Slab One', Georgia, serif; font-size: 26px; letter-spacing: 2px; transform: rotate(-9deg); background: rgba(252, 251, 247, 0.7)">UNPAID</div>
+<div class="stamp m-stamp" style="position: absolute; right: -4px; top: -50px; padding: 4px 12px; border: 3px solid #B4322A; border-radius: 8px; color: #B4322A; font-family: 'Alfa Slab One', Georgia, serif; font-size: 26px; letter-spacing: 2px; transform: rotate(-9deg); background: rgba(252, 251, 247, 0.7)">UNPAID</div>
 </div>
 <p style="margin: 18px 0 0; font-size: 14px; color: #3A342B">“Hardcoded admin token, string-built SQL, and a refund path that fires and forgets money. I've seen cleaner work on a gas station bathroom door.”</p>
 <div style="margin-top: 16px; text-align: center; font-size: 12px; color: #5C5348">PAYMENT ACCEPTED IN FIXED BUGS</div>
@@ -100,19 +129,19 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 </section>
 
 <section id="how" style="background: #1F1B16; color: #F4E4A1">
-<div style="max-width: 1180px; margin: 0 auto; padding: 96px 32px 112px; display: flex; flex-direction: column; gap: 56px">
+<div class="m-pad" style="max-width: 1180px; margin: 0 auto; padding: 96px 32px 112px; display: flex; flex-direction: column; gap: 56px">
 <div style="display: flex; flex-direction: column; gap: 16px">
 <h2 style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(36px, 5vw, 56px); line-height: 1.05; max-width: 16ch">Ten seconds from pull request to invoice</h2>
 <p style="margin: 0; max-width: 48ch; color: #D9CFA8">Every pull request is an order. Three tickets go up on the rail, and the last one is your bill.</p>
 </div>
 <div style="display: flex; flex-direction: column">
 <div aria-hidden="true" style="height: 14px; border-radius: 7px; background: #8C8578; box-shadow: inset 0 3px 0 #C2BBAA, 0 6px 0 #0F0D0A"></div>
-<ol style="list-style: none; margin: -4px 0 0; padding: 0 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 40px">
+<ol class="m-rail" style="list-style: none; margin: -4px 0 0; padding: 0 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 40px">
 <li style="display: flex; flex-direction: column; transform: rotate(-2deg); transform-origin: top center">
 <div aria-hidden="true" style="align-self: center; width: 60px; height: 20px; background: #5A544A; border-radius: 0 0 6px 6px; position: relative; z-index: 1; margin-bottom: -8px"></div>
 <div style="background: #FCFBF7; color: #1F1B16; padding: 30px 24px 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 8px 10px 0 #0F0D0A">
 <div style="display: flex; justify-content: space-between; gap: 12px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; color: #5C5348; border-bottom: 2px dashed #1F1B16; padding-bottom: 10px"><span>Ticket 1</span><span>Table: your repo</span></div>
-<div style="font-family: 'Alfa Slab One', Georgia, serif; font-size: 64px; line-height: 1">0 s</div>
+<div class="m-tnum" style="font-family: 'Alfa Slab One', Georgia, serif; font-size: 64px; line-height: 1">0 s</div>
 <h3 style="margin: 0; font-size: 22px; font-weight: 700">You open a pull request</h3>
 <p style="margin: 0; color: #4A4338; font-size: 17px">GitHub sends a signed webhook to your Sprite's public URL.</p>
 </div>
@@ -122,7 +151,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 <div aria-hidden="true" style="align-self: center; width: 60px; height: 20px; background: #5A544A; border-radius: 0 0 6px 6px; position: relative; z-index: 1; margin-bottom: -8px"></div>
 <div style="background: #FCFBF7; color: #1F1B16; padding: 30px 24px 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 8px 10px 0 #0F0D0A">
 <div style="display: flex; justify-content: space-between; gap: 12px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; color: #5C5348; border-bottom: 2px dashed #1F1B16; padding-bottom: 10px"><span>Ticket 2</span><span>Kitchen: your Sprite</span></div>
-<div style="font-family: 'Alfa Slab One', Georgia, serif; font-size: 64px; line-height: 1">1 s</div>
+<div class="m-tnum" style="font-family: 'Alfa Slab One', Georgia, serif; font-size: 64px; line-height: 1">1 s</div>
 <h3 style="margin: 0; font-size: 22px; font-weight: 700">The Sprite wakes up</h3>
 <p style="margin: 0; color: #4A4338; font-size: 17px">It was asleep and cost nothing. A task hold keeps it awake while he reads your diff.</p>
 </div>
@@ -132,19 +161,19 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 <div aria-hidden="true" style="align-self: center; width: 60px; height: 20px; background: #5A544A; border-radius: 0 0 6px 6px; position: relative; z-index: 1; margin-bottom: -8px"></div>
 <div style="position: relative; background: #FCFBF7; color: #1F1B16; padding: 30px 24px 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 8px 10px 0 #0F0D0A">
 <div style="display: flex; justify-content: space-between; gap: 12px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 14px; color: #5C5348; border-bottom: 2px dashed #1F1B16; padding-bottom: 10px"><span>Ticket 3</span><span>Bill: on the PR</span></div>
-<div style="font-family: 'Alfa Slab One', Georgia, serif; font-size: 64px; line-height: 1; color: #B4322A">10 s</div>
+<div class="m-tnum" style="font-family: 'Alfa Slab One', Georgia, serif; font-size: 64px; line-height: 1; color: #B4322A">10 s</div>
 <h3 style="margin: 0; font-size: 22px; font-weight: 700">The invoice lands</h3>
 <p style="margin: 0; color: #4A4338; font-size: 17px">One comment per pull request. Push a fix and he edits it in place.</p>
-<div aria-hidden="true" style="position: absolute; right: 18px; top: 64px; padding: 2px 10px; border: 3px solid #B4322A; border-radius: 8px; color: #B4322A; font-family: 'Alfa Slab One', Georgia, serif; font-size: 18px; letter-spacing: 2px; transform: rotate(-10deg)">ORDER UP</div>
+<div class="m-orderup" aria-hidden="true" style="position: absolute; right: 18px; top: 64px; padding: 2px 10px; border: 3px solid #B4322A; border-radius: 8px; color: #B4322A; font-family: 'Alfa Slab One', Georgia, serif; font-size: 18px; letter-spacing: 2px; transform: rotate(-10deg)">ORDER UP</div>
 </div>
-<svg width="100%" height="12" viewBox="0 0 300 12" preserveAspectRatio="none" aria-hidden="true" style="display: block"><path d="M0 0 H300 V1 L290 12 L280 1 L270 12 L260 1 L250 12 L240 1 L230 12 L220 1 L210 12 L200 1 L190 12 L180 1 L170 12 L160 1 L150 12 L140 1 L130 12 L120 1 L110 12 L100 1 L90 12 L80 1 L70 12 L60 1 L50 12 L40 1 L30 12 L20 1 L10 12 L0 1 Z" fill="#FCFBF7"></path></svg>
+<svg width="100%" height="12" viewBox="0 0 300 12" preserveAspectRatio="none" aria-hidden="true" style="display: block; position: relative"><path d="M0 0 H300 V1 L290 12 L280 1 L270 12 L260 1 L250 12 L240 1 L230 12 L220 1 L210 12 L200 1 L190 12 L180 1 L170 12 L160 1 L150 12 L140 1 L130 12 L120 1 L110 12 L100 1 L90 12 L80 1 L70 12 L60 1 L50 12 L40 1 L30 12 L20 1 L10 12 L0 1 Z" fill="#FCFBF7"></path></svg>
 </li>
 </ol>
 </div>
 </div>
 </section>
 
-<section style="max-width: 1180px; margin: 0 auto; padding: 96px 32px 112px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 64px; align-items: start">
+<section class="m-pad" style="max-width: 1180px; margin: 0 auto; padding: 96px 32px 112px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 64px; align-items: start">
 <div style="display: flex; flex-direction: column; gap: 20px">
 <h2 style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(36px, 5vw, 56px); line-height: 1.05">Read the bill</h2>
 <p style="margin: 0; max-width: 44ch; color: #4E4427">Under the jokes, it is a strict review. Every line points at a file, a line and a real bug.</p>
@@ -159,8 +188,8 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 
 <div style="display: flex; flex-direction: column; align-items: center; padding-top: 8px">
 <div aria-hidden="true" style="width: 150px; height: 46px; background: #D6D1C6; border: 3px solid #1F1B16; border-radius: 12px; position: relative; z-index: 2; margin-bottom: -24px; box-shadow: inset 0 -8px 0 #ABA597"></div>
-<div style="width: 100%; box-sizing: border-box; background: #A97C45; border: 3px solid #1F1B16; border-radius: 20px; padding: 44px 22px 26px; box-shadow: 10px 10px 0 #1F1B16; transform: rotate(1deg)">
-<div style="position: relative; background: #FFFFFF; color: #1F2328; border-radius: 4px; padding: 18px 18px 22px; font-family: -apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 14px">
+<div class="m-clip" style="width: 100%; box-sizing: border-box; background: #A97C45; border: 3px solid #1F1B16; border-radius: 20px; padding: 44px 22px 26px; box-shadow: 10px 10px 0 #1F1B16; transform: rotate(1deg)">
+<div class="m-card" style="position: relative; background: #FFFFFF; color: #1F2328; border-radius: 4px; padding: 18px 18px 22px; font-family: -apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 14px">
 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
 <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true" style="flex-shrink: 0"><path d="M19 3 C28 3 34 10 33 19 C32 28 24 34 15 33 C7 32 2 25 3 16 C4 8 11 3 21 5" fill="none" stroke="#B4322A" stroke-width="2.4" stroke-linecap="round"></path><text x="18" y="25" text-anchor="middle" font-family="Caveat, cursive" font-size="22" font-weight="700" fill="#B4322A">1</text></svg>
 <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 18px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true" style="flex-shrink: 0"><rect width="100" height="100" rx="22" fill="#1F1B16"></rect><path d="M24 14 H76 V80 L71.67 86 L67.33 80 L63 86 L58.67 80 L54.33 86 L50 80 L45.67 86 L41.33 80 L37 86 L32.67 80 L28.33 86 L24 80 Z" fill="#FCFBF7"></path><path d="M33 31 L46 36" stroke="#1F1B16" stroke-width="7" stroke-linecap="round"></path><path d="M54 36 L67 31" stroke="#1F1B16" stroke-width="7" stroke-linecap="round"></path><path d="M30 57 C35 48 45 48 50 52 C55 48 65 48 70 57 C63 55 57 58 50 56 C43 58 37 55 30 57 Z" fill="#1F1B16"></path><path d="M58 68 H68" stroke="#B4322A" stroke-width="4" stroke-linecap="round"></path></svg>Gruncle's Invoice — <span style="background: #F4E4A1; padding: 0 4px">Roadworthiness: 1/5</span> ▰▱▱▱▱</span>
@@ -168,13 +197,13 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 <div style="border-left: 3px solid #D1D9E0; padding-left: 12px; color: #59636E">Four kinds of trouble in 38 lines, and the refund handler wouldn't pass a county fair inspection.</div>
 <div style="display: flex; align-items: center; gap: 10px"><svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true" style="flex-shrink: 0"><path d="M19 3 C28 3 34 10 33 19 C32 28 24 34 15 33 C7 32 2 25 3 16 C4 8 11 3 21 5" fill="none" stroke="#B4322A" stroke-width="2.4" stroke-linecap="round"></path><text x="18" y="25" text-anchor="middle" font-family="Caveat, cursive" font-size="22" font-weight="700" fill="#B4322A">2</text></svg><span style="font-weight: 600; font-size: 16px">The bill</span></div>
 <div style="border: 1px solid #D1D9E0; border-radius: 6px; overflow-x: auto">
-<div style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; border-bottom: 1px solid #D1D9E0; color: #59636E; font-weight: 600"><span></span><span>Item</span><span>Where</span><span style="text-align: right">Price</span></div>
-<div style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; border-bottom: 1px solid #D1D9E0"><span style="color: #B4322A">●</span><span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">Secrets <span style="font-size: 12px; color: #BC4C00; border: 1px solid #BC4C00; border-radius: 999px; padding: 0 6px">repeat</span><svg width="24" height="24" viewBox="0 0 36 36" aria-hidden="true" style="flex-shrink: 0"><path d="M19 3 C28 3 34 10 33 19 C32 28 24 34 15 33 C7 32 2 25 3 16 C4 8 11 3 21 5" fill="none" stroke="#B4322A" stroke-width="2.4" stroke-linecap="round"></path><text x="18" y="25" text-anchor="middle" font-family="Caveat, cursive" font-size="22" font-weight="700" fill="#B4322A">3</text></svg></span><span style="color: #0969DA">orders.ts:4</span><span style="text-align: right">$400</span></div>
-<div style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; border-bottom: 1px solid #D1D9E0"><span style="color: #B4322A">●</span><span>Other</span><span style="color: #0969DA">orders.ts:32</span><span style="text-align: right">$250</span></div>
-<div style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; border-bottom: 1px solid #D1D9E0"><span style="color: #BC4C00">●</span><span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">Null access <span style="font-size: 12px; color: #BC4C00; border: 1px solid #BC4C00; border-radius: 999px; padding: 0 6px">repeat</span></span><span style="color: #0969DA">orders.ts:22 <span style="color: #59636E">+2</span></span><span style="text-align: right">$120</span></div>
-<div style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; border-bottom: 1px solid #D1D9E0"><span style="color: #BC4C00">●</span><span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">Missing await <span style="font-size: 12px; color: #BC4C00; border: 1px solid #BC4C00; border-radius: 999px; padding: 0 6px">repeat</span></span><span style="color: #0969DA">orders.ts:35 <span style="color: #59636E">+1</span></span><span style="text-align: right">$300</span></div>
-<div style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; border-bottom: 1px solid #D1D9E0"><span style="color: #BC4C00">●</span><span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">Error handling <span style="font-size: 12px; color: #BC4C00; border: 1px solid #BC4C00; border-radius: 999px; padding: 0 6px">repeat</span></span><span style="color: #0969DA">orders.ts:30</span><span style="text-align: right">$120</span></div>
-<div style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; color: #59636E"><span>✓</span><span style="display: flex; align-items: center; gap: 6px"><span style="text-decoration: line-through; text-decoration-color: #B4322A; text-decoration-thickness: 2px">Injection</span><svg width="24" height="24" viewBox="0 0 36 36" aria-hidden="true" style="flex-shrink: 0"><path d="M19 3 C28 3 34 10 33 19 C32 28 24 34 15 33 C7 32 2 25 3 16 C4 8 11 3 21 5" fill="none" stroke="#B4322A" stroke-width="2.4" stroke-linecap="round"></path><text x="18" y="25" text-anchor="middle" font-family="Caveat, cursive" font-size="22" font-weight="700" fill="#B4322A">5</text></svg></span><span>orders.ts:16</span><span style="text-align: right; color: #B4322A; font-weight: 600">PAID</span></div>
+<div class="m-brow" style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; border-bottom: 1px solid #D1D9E0; color: #59636E; font-weight: 600"><span></span><span>Item</span><span>Where</span><span style="text-align: right">Price</span></div>
+<div class="m-brow" style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; border-bottom: 1px solid #D1D9E0"><span style="color: #B4322A">●</span><span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">Secrets <span style="font-size: 12px; color: #BC4C00; border: 1px solid #BC4C00; border-radius: 999px; padding: 0 6px">repeat</span><svg width="24" height="24" viewBox="0 0 36 36" aria-hidden="true" style="flex-shrink: 0"><path d="M19 3 C28 3 34 10 33 19 C32 28 24 34 15 33 C7 32 2 25 3 16 C4 8 11 3 21 5" fill="none" stroke="#B4322A" stroke-width="2.4" stroke-linecap="round"></path><text x="18" y="25" text-anchor="middle" font-family="Caveat, cursive" font-size="22" font-weight="700" fill="#B4322A">3</text></svg></span><span style="color: #0969DA">orders.ts:4</span><span style="text-align: right">$400</span></div>
+<div class="m-brow" style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; border-bottom: 1px solid #D1D9E0"><span style="color: #B4322A">●</span><span>Other</span><span style="color: #0969DA">orders.ts:32</span><span style="text-align: right">$250</span></div>
+<div class="m-brow" style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; border-bottom: 1px solid #D1D9E0"><span style="color: #BC4C00">●</span><span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">Null access <span style="font-size: 12px; color: #BC4C00; border: 1px solid #BC4C00; border-radius: 999px; padding: 0 6px">repeat</span></span><span style="color: #0969DA">orders.ts:22 <span style="color: #59636E">+2</span></span><span style="text-align: right">$120</span></div>
+<div class="m-brow" style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; border-bottom: 1px solid #D1D9E0"><span style="color: #BC4C00">●</span><span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">Missing await <span style="font-size: 12px; color: #BC4C00; border: 1px solid #BC4C00; border-radius: 999px; padding: 0 6px">repeat</span></span><span style="color: #0969DA">orders.ts:35 <span style="color: #59636E">+1</span></span><span style="text-align: right">$300</span></div>
+<div class="m-brow" style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; border-bottom: 1px solid #D1D9E0"><span style="color: #BC4C00">●</span><span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">Error handling <span style="font-size: 12px; color: #BC4C00; border: 1px solid #BC4C00; border-radius: 999px; padding: 0 6px">repeat</span></span><span style="color: #0969DA">orders.ts:30</span><span style="text-align: right">$120</span></div>
+<div class="m-brow" style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px 64px; gap: 8px; align-items: center; padding: 8px 12px; min-width: 400px; color: #59636E"><span>✓</span><span style="display: flex; align-items: center; gap: 6px"><span style="text-decoration: line-through; text-decoration-color: #B4322A; text-decoration-thickness: 2px">Injection</span><svg width="24" height="24" viewBox="0 0 36 36" aria-hidden="true" style="flex-shrink: 0"><path d="M19 3 C28 3 34 10 33 19 C32 28 24 34 15 33 C7 32 2 25 3 16 C4 8 11 3 21 5" fill="none" stroke="#B4322A" stroke-width="2.4" stroke-linecap="round"></path><text x="18" y="25" text-anchor="middle" font-family="Caveat, cursive" font-size="22" font-weight="700" fill="#B4322A">5</text></svg></span><span>orders.ts:16</span><span style="text-align: right; color: #B4322A; font-weight: 600">PAID</span></div>
 </div>
 <div style="display: flex; justify-content: flex-end; align-items: center; gap: 14px">
 <span style="font-family: Caveat, cursive; font-size: 24px; font-weight: 700; color: #B4322A; transform: rotate(-6deg)">pay up, kid</span>
@@ -188,7 +217,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 </section>
 
 <section id="adopt" style="background: #F2C9C0">
-<div style="max-width: 1180px; margin: 0 auto; padding: 96px 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 56px; align-items: start">
+<div class="m-pad" style="max-width: 1180px; margin: 0 auto; padding: 96px 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 56px; align-items: start">
 <div style="display: flex; flex-direction: column; gap: 20px">
 <h2 style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(36px, 5vw, 56px); line-height: 1.05">Adopt your own Gruncle</h2>
 <p style="margin: 0; max-width: 42ch; color: #4A2E28">You need a Fly.io account with a GitHub connector and one model connector: Anthropic, OpenAI or Ollama. The installer checks both and tells you exactly what is missing.</p>
@@ -196,34 +225,34 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 </div>
 <div style="background: #1F1B16; color: #F4E4A1; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0">
 
-<div style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
+<div class="m-step" style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
 <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
 <div style="font-size: 14px; color: #BFB38A">Create a Sprite and select it</div>
-<code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite create gruncle &amp;&amp; sprite use gruncle</code>
+<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite create gruncle &amp;&amp; sprite use gruncle</code>
 </div>
 <button class="copy" type="button" data-copy="sprite create gruncle &amp;&amp; sprite use gruncle" aria-label="Copy command: Create a Sprite and select it" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
 </div>
 
-<div style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
+<div class="m-step" style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
 <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
 <div style="font-size: 14px; color: #BFB38A">Let GitHub reach it</div>
-<code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite config update --url-auth public</code>
+<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite config update --url-auth public</code>
 </div>
 <button class="copy" type="button" data-copy="sprite config update --url-auth public" aria-label="Copy command: Let GitHub reach it" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
 </div>
 
-<div style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
+<div class="m-step" style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
 <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
 <div style="font-size: 14px; color: #BFB38A">Install Gruncle on the Sprite</div>
-<code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite exec -- bash -c &quot;curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash&quot;</code>
+<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite exec -- bash -c &quot;curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash&quot;</code>
 </div>
 <button class="copy" type="button" data-copy="sprite exec -- bash -c &quot;curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash&quot;" aria-label="Copy command: Install Gruncle on the Sprite" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
 </div>
 
-<div style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
+<div class="m-step" style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
 <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
 <div style="font-size: 14px; color: #BFB38A">Point him at a repo</div>
-<code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite exec -- gruncle watch you/your-repo</code>
+<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite exec -- gruncle watch you/your-repo</code>
 </div>
 <button class="copy" type="button" data-copy="sprite exec -- gruncle watch you/your-repo" aria-label="Copy command: Point him at a repo" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
 </div>
@@ -233,25 +262,25 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 </div>
 </section>
 
-<section style="max-width: 1180px; margin: 0 auto; padding: 96px 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 56px; align-items: start">
+<section class="m-pad" style="max-width: 1180px; margin: 0 auto; padding: 96px 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 56px; align-items: start">
 <div style="display: flex; flex-direction: column; gap: 20px">
 <h2 style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(36px, 5vw, 56px); line-height: 1.05">The gruncle command</h2>
-<p style="margin: 0; max-width: 40ch; color: #4E4427">Run it on the Sprite with <code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 16px">sprite exec -- gruncle</code>. Plain output first, personality on the first and last line only.</p>
+<p style="margin: 0; max-width: 40ch; color: #4E4427">Run it on the Sprite with <code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 16px; white-space: nowrap">sprite exec -- gruncle</code>. Plain output first, personality on the first and last line only.</p>
 </div>
 <div style="display: flex; flex-direction: column">
-<div style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 2px solid #1F1B16"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">watch &lt;repo&gt;</code><span>Add the webhook and review open pull requests now</span></div>
-<div style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid #C9B76E"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">unwatch &lt;repo&gt;</code><span>Remove the webhook. Add --all to remove every one</span></div>
-<div style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid #C9B76E"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">status</code><span>Model, watched repos, last reviews, live holds</span></div>
-<div style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid #C9B76E"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">review &lt;repo#N&gt;</code><span>Print the invoice without posting. Add --post to post</span></div>
-<div style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid #C9B76E"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">ledger &lt;repo&gt;</code><span>Show his grudges</span></div>
-<div style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid #C9B76E"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">forgive &lt;repo&gt;</code><span>Reset the grudges. He will mention how generous this is</span></div>
-<div style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid #C9B76E"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">doctor</code><span>Check connectors, service, URL and recent webhook deliveries</span></div>
-<div style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 2px solid #1F1B16"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">update</code><span>Pull the latest version and restart</span></div>
+<div class="m-cmd" style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 2px solid #1F1B16"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">watch &lt;repo&gt;</code><span>Add the webhook and review open pull requests now</span></div>
+<div class="m-cmd" style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid #C9B76E"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">unwatch &lt;repo&gt;</code><span>Remove the webhook. Add --all to remove every one</span></div>
+<div class="m-cmd" style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid #C9B76E"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">status</code><span>Model, watched repos, last reviews, live holds</span></div>
+<div class="m-cmd" style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid #C9B76E"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">review &lt;repo#N&gt;</code><span>Print the invoice without posting. Add --post to post</span></div>
+<div class="m-cmd" style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid #C9B76E"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">ledger &lt;repo&gt;</code><span>Show his grudges</span></div>
+<div class="m-cmd" style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid #C9B76E"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">forgive &lt;repo&gt;</code><span>Reset the grudges. He will mention how generous this is</span></div>
+<div class="m-cmd" style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid #C9B76E"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">doctor</code><span>Check connectors, service, URL and recent webhook deliveries</span></div>
+<div class="m-cmd" style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 2px solid #1F1B16"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">update</code><span>Pull the latest version and restart</span></div>
 </div>
 </section>
 
 <section style="background: #1F1B16; color: #F4E4A1">
-<div style="max-width: 1180px; margin: 0 auto; padding: 96px 32px; display: flex; flex-direction: column; gap: 48px">
+<div class="m-pad" style="max-width: 1180px; margin: 0 auto; padding: 96px 32px; display: flex; flex-direction: column; gap: 48px">
 <div style="display: flex; flex-direction: column; gap: 16px">
 <h2 style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(36px, 5vw, 56px); line-height: 1.05">How he runs on a Sprite</h2>
 <p style="margin: 0; max-width: 52ch; color: #D9CFA8">A Sprite sleeps when nobody needs it. Most of the engineering is about waking up reliably and staying awake exactly as long as the work takes.</p>
@@ -268,7 +297,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 </div>
 </section>
 
-<footer style="max-width: 1180px; margin: 0 auto; padding: 48px 32px 56px; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap">
+<footer class="m-ftr" style="max-width: 1180px; margin: 0 auto; padding: 48px 32px 56px; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap">
 <div style="display: flex; align-items: center; gap: 14px">
 <svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#1F1B16"></rect><path d="M24 14 H76 V80 L71.67 86 L67.33 80 L63 86 L58.67 80 L54.33 86 L50 80 L45.67 86 L41.33 80 L37 86 L32.67 80 L28.33 86 L24 80 Z" fill="#FCFBF7"></path><path d="M33 31 L46 36" stroke="#1F1B16" stroke-width="7" stroke-linecap="round"></path><path d="M54 36 L67 31" stroke="#1F1B16" stroke-width="7" stroke-linecap="round"></path><path d="M30 57 C35 48 45 48 50 52 C55 48 65 48 70 57 C63 55 57 58 50 56 C43 58 37 55 30 57 Z" fill="#1F1B16"></path><path d="M58 68 H68" stroke="#B4322A" stroke-width="4" stroke-linecap="round"></path></svg>
 <p style="margin: 0; color: #4E4427; font-size: 16px">Built for Fly.io Hacksgiving 2026 by Timileyin Agbaje. Gruncle means well.</p>
