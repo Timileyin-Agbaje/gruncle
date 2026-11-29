@@ -39,9 +39,27 @@ async function ghJson<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** "https://github.com/" with an optional scheme and www., as pasted from a browser or typed by hand. */
+const GITHUB_URL = String.raw`(?:https?:\/\/)?(?:www\.)?github\.com\/`;
+const NAME = String.raw`[\w.-]+`;
+
+/**
+ * owner/repo, or the repo's GitHub URL (https://github.com/owner/repo, with or without .git or a
+ * trailing slash). Returns "owner/repo".
+ */
+export function parseRepoRef(s: string): string {
+  const t = s.trim();
+  const m = new RegExp(String.raw`^(${NAME})\/(${NAME})$`).exec(t) ?? new RegExp(String.raw`^${GITHUB_URL}(${NAME})\/(${NAME})\/?$`, "i").exec(t);
+  const repo = m?.[2].replace(/\.git$/i, "");
+  if (!m || !repo) throw new Error(`not a repo (owner/repo or https://github.com/owner/repo): ${s}`);
+  return `${m[1]}/${repo}`;
+}
+
+/** owner/repo#123, or the PR's URL (https://github.com/owner/repo/pull/123, also …/files and the like). */
 export function parsePrRef(s: string): PrRef {
-  const m = /^([\w.-]+)\/([\w.-]+)#(\d+)$/.exec(s) ?? /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)/.exec(s);
-  if (!m) throw new Error(`not a PR reference (owner/repo#123 or a PR URL): ${s}`);
+  const t = s.trim();
+  const m = new RegExp(String.raw`^(${NAME})\/(${NAME})#(\d+)$`).exec(t) ?? new RegExp(String.raw`^${GITHUB_URL}(${NAME})\/(${NAME})\/pull\/(\d+)(?:[\/?#].*)?$`, "i").exec(t);
+  if (!m) throw new Error(`not a PR (owner/repo#123 or https://github.com/owner/repo/pull/123): ${s}`);
   return { owner: m[1], repo: m[2], number: Number(m[3]) };
 }
 

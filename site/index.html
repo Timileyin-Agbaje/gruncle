@@ -221,7 +221,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 <div style="display: flex; flex-direction: column; gap: 20px">
 <h2 style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(36px, 5vw, 56px); line-height: 1.05">Adopt your own Gruncle</h2>
 <p style="margin: 0; max-width: 42ch; color: #4A2E28">You need a Fly.io account with a <a href="https://sprites.dev/account">GitHub connector</a> and one <a href="https://sprites.dev/account">model connector</a>: Anthropic, OpenAI or Ollama. Both are set up in the Sprites dashboard, under Connectors. The installer checks both and tells you exactly what is missing.</p>
-<p style="margin: 0; max-width: 42ch; color: #4A2E28">From a fresh laptop to the first review in under 12 minutes, dashboard setup included. A fresh Sprite gets to its first posted review in about 30 seconds.</p>
+<p style="margin: 0; max-width: 42ch; color: #4A2E28">From a fresh laptop to the first review in under 10 minutes, dashboard setup included. A fresh Sprite gets to its first posted review in about 30 seconds.</p>
 </div>
 <div style="background: #1F1B16; color: #F4E4A1; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0">
 
@@ -266,6 +266,15 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 <code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite exec -s gruncle -- gruncle watch you/your-repo</code>
 </div>
 <button class="copy" type="button" data-copy="sprite exec -s gruncle -- gruncle watch you/your-repo" aria-label="Copy command: Point him at a repo" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
+</div>
+
+<div class="m-step" style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 14px; color: #BFB38A">Optional: a shortcut on your machine</div>
+<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">alias gruncle=&#x27;sprite exec -s gruncle -- gruncle&#x27;</code>
+<div style="font-size: 13px; color: #BFB38A">Add it to <code style="font-family: 'IBM Plex Mono', ui-monospace, monospace">~/.bashrc</code> or <code style="font-family: 'IBM Plex Mono', ui-monospace, monospace">~/.zshrc</code> to keep it. Then it's just <code style="font-family: 'IBM Plex Mono', ui-monospace, monospace">gruncle watch you/your-repo</code>.</div>
+</div>
+<button class="copy" type="button" data-copy="alias gruncle=&#x27;sprite exec -s gruncle -- gruncle&#x27;" aria-label="Copy command: Optional: a shortcut on your machine" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
 </div>
 
 <p style="margin: 0; padding: 14px 12px 10px; border-top: 1px dashed #5A5244; color: #BFB38A; font-size: 15px">Then open a pull request. He takes it from there.</p>

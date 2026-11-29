@@ -12,7 +12,7 @@ A code reviewer who acts like a grumpy American great-uncle: one comment per PR,
 
 ## Adopt your own Gruncle
 
-From a fresh laptop to the first review in under 12 minutes, dashboard setup included.
+From a fresh laptop to the first review in under 10 minutes, dashboard setup included.
 
 You need a [Fly.io](https://fly.io) account and two connectors on it, set up in the
 [Sprites dashboard](https://sprites.dev/account) under Connectors: **GitHub**, and one model connector:
@@ -44,12 +44,21 @@ up here and not on your first PR. Then point him at a repo you own:
 sprite exec -s gruncle -- gruncle watch <owner/repo>
 ```
 
-He reviews the repo's open PRs at once, and every new one within seconds of it opening.
+He reviews the repo's open PRs at once, and every new one within seconds of it opening. `<owner/repo>`
+can also be the repo's URL, as copied from the browser.
+
+Tip: a shortcut for your machine, so it's just `gruncle watch <owner/repo>`. Add it to `~/.bashrc` or
+`~/.zshrc` to keep it:
+
+```sh
+alias gruncle='sprite exec -s gruncle -- gruncle'
+```
 
 ## The `gruncle` command
 
 It runs on the Sprite: from your machine, `sprite exec -s gruncle -- gruncle …`; inside a `sprite console -s gruncle`, just `gruncle …`.
-Its hints print the from-your-machine form with your Sprite's name filled in.
+Its hints print the from-your-machine form with your Sprite's name filled in. Repos can be given as
+`owner/repo` or the repo's URL, PRs as `owner/repo#N` or the PR's URL.
 
 | Command | What it does |
 |---|---|

@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATEGORY_LABEL, roadworthiness, visibleLines } from "./format.ts";
 import { ADVERTISED_PROVIDERS, listConnections, MODEL_PROVIDERS, setupLink } from "./gateway.ts";
-import { getPr, githubApi, parsePrRef } from "./github.ts";
+import { getPr, githubApi, parsePrRef, parseRepoRef } from "./github.ts";
 import { checkModel, model } from "./model.ts";
 import { prepareReview } from "./pipeline.ts";
 import { DATA_DIR, forgive, getWatched, recentReviews, repoGrudges, setWatched, type Watched } from "./store.ts";
@@ -72,9 +72,14 @@ const ago = (iso: string) => {
   const s = Math.round((Date.now() - Date.parse(iso)) / 1000);
   return s < 90 ? `${s}s ago` : s < 5400 ? `${Math.round(s / 60)}m ago` : s < 129_600 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86_400)}d ago`;
 };
+/** owner/repo or the repo's GitHub URL, as owner/repo. */
 const repoArg = (s?: string) => {
-  if (!s || !/^[\w.-]+\/[\w.-]+$/.test(s)) throw new UsageError("expected owner/repo");
-  return s;
+  if (!s) throw new UsageError("expected owner/repo or https://github.com/owner/repo");
+  try {
+    return parseRepoRef(s);
+  } catch (err) {
+    throw new UsageError(err instanceof Error ? err.message : String(err));
+  }
 };
 
 // ---------------------------------------------------------------- watch / unwatch
@@ -164,8 +169,13 @@ async function status() {
 // ---------------------------------------------------------------- review
 
 async function reviewCmd(ref: string | undefined, post: boolean) {
-  if (!ref) throw new UsageError("expected owner/repo#N");
-  const pr = parsePrRef(ref);
+  if (!ref) throw new UsageError("expected owner/repo#N or a PR URL");
+  let pr: ReturnType<typeof parsePrRef>;
+  try {
+    pr = parsePrRef(ref);
+  } catch (err) {
+    throw new UsageError(err instanceof Error ? err.message : String(err));
+  }
   if (post) {
     const since = new Date().toISOString();
     const res = await fetch(`${LOCAL}/poll`, {
@@ -319,7 +329,9 @@ const HELP = `gruncle: your grumpy code reviewer
   gruncle ledger <owner/repo>        grudges per category
   gruncle forgive <owner/repo>       clear a repo's grudges
   gruncle doctor                     check connectors, service, public URL, webhook deliveries
-  gruncle update                     pull the latest Gruncle and restart`;
+  gruncle update                     pull the latest Gruncle and restart
+
+  <owner/repo> can also be the repo's URL (https://github.com/owner/repo), and <owner/repo#N> the PR's URL.`;
 
 const [cmd, ...args] = process.argv.slice(2);
 try {
