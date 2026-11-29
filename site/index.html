@@ -22,8 +22,8 @@ a{color:#1F1B16}a:hover{color:#B4322A}
 :root{--ease-out:cubic-bezier(0.23,1,0.32,1)}
 .btn{transition:transform 120ms var(--ease-out),background-color 150ms ease,color 150ms ease;text-decoration:none}
 .btn:active{transform:scale(0.97)}
-.btn-primary:hover{background-color:#B4322A;color:#FCFBF7}
-.btn-ghost:hover{background-color:#1F1B16;color:#F4E4A1}
+.btn-primary{background-color:#1F1B16;color:#F4E4A1}.btn-primary:hover{background-color:#B4322A;color:#FCFBF7}
+.btn-ghost{color:#1F1B16}.btn-ghost:hover{background-color:#1F1B16;color:#F4E4A1}
 .copy{transition:transform 120ms var(--ease-out),background-color 150ms ease}
 .copy:active{transform:scale(0.97)}
 .copy:hover{background-color:#3A342B}
@@ -67,8 +67,8 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 <p style="margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 600; line-height: 1.2; max-width: 18ch">Code review from your grumpiest relative.</p>
 <p style="margin: 0; max-width: 46ch; color: #4E4427">He lives on your own Fly.io Sprite, reads every pull request, and sends you an itemized bill for the bugs. Repeat offenses cost double. Fixed bugs get stamped paid.</p>
 <div style="display: flex; gap: 14px; flex-wrap: wrap">
-<a class="btn btn-primary" href="#adopt" style="display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border-radius: 12px; background: #1F1B16; color: #F4E4A1; font-weight: 600">Adopt your own Gruncle</a>
-<a class="btn btn-ghost" href="https://github.com/Timileyin-Agbaje/gruncle-test/pull/22" style="display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border-radius: 12px; border: 2px solid #1F1B16; color: #1F1B16; font-weight: 600">See a real review</a>
+<a class="btn btn-primary" href="#adopt" style="display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border-radius: 12px; font-weight: 600">Adopt your own Gruncle</a>
+<a class="btn btn-ghost" href="https://github.com/Timileyin-Agbaje/gruncle-test/pull/22" style="display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border-radius: 12px; border: 2px solid #1F1B16; font-weight: 600">See a real review</a>
 </div>
 <p style="margin: 0; font-size: 16px; color: #4E4427">Reviews land in about 10 seconds. A fresh install takes about 30.</p>
 <div><a class="sprite-badge" href="https://sprites.dev"><span class="sb-face" aria-hidden="true"><span class="sb-eye"></span><span class="sb-eye"></span><span class="sb-z">z</span></span>Runs on Fly.io Sprites</a></div>
