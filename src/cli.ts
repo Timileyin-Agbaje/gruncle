@@ -12,7 +12,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATEGORY_LABEL, roadworthiness, visibleLines } from "./format.ts";
-import { listConnections, MODEL_PROVIDERS, setupLink } from "./gateway.ts";
+import { ADVERTISED_PROVIDERS, listConnections, MODEL_PROVIDERS, setupLink } from "./gateway.ts";
 import { getPr, githubApi, parsePrRef } from "./github.ts";
 import { model } from "./model.ts";
 import { prepareReview } from "./pipeline.ts";
@@ -232,7 +232,7 @@ async function doctor() {
     const has = (p: string) => conns.some((c) => c.gateway_base_url?.includes(`/gateway/${p}/`));
     line(has("github"), "GitHub connector", "", has("github") ? "" : `set one up: ${setupLink(conns, "github")}`);
     const models = MODEL_PROVIDERS.filter(has);
-    line(models.length > 0, "Model connector", models.join(", "), models.length ? "" : `set up one of: ${MODEL_PROVIDERS.map((p) => setupLink(conns, p)).join("  ")}`);
+    line(models.length > 0, "Model connector", models.join(", "), models.length ? "" : `set up one of: ${ADVERTISED_PROVIDERS.map((p) => setupLink(conns, p)).join("  ")}`);
     if (models.length) {
       try {
         const m = await model();

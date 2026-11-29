@@ -4,8 +4,10 @@
 
 const LIST_URL = process.env.GRUNCLE_GATEWAY_LIST_URL ?? "https://api.sprites.dev/v1/gateway/list"; // override: tests only
 /** Model connectors in auto-detection order. */
-export const MODEL_PROVIDERS = ["anthropic", "openrouter", "ollama"] as const;
+export const MODEL_PROVIDERS = ["anthropic", "openai", "ollama", "openrouter"] as const;
 export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
+/** The ones offered in setup messages and docs (openrouter still works when connected). */
+export const ADVERTISED_PROVIDERS: readonly ModelProvider[] = ["anthropic", "openai", "ollama"];
 
 export interface Gateway {
   github: string;
@@ -69,7 +71,7 @@ async function discover(): Promise<Gateway> {
     ...(github ? [] : [`no GitHub connector (set one up: ${setupLink(conns, "github")})`]),
     ...(Object.keys(models).length
       ? []
-      : [`no model connector: set up one of ${MODEL_PROVIDERS.map((p) => `${p} (${setupLink(conns, p)})`).join(", ")}`]),
+      : [`no model connector: set up one of ${ADVERTISED_PROVIDERS.map((p) => `${p} (${setupLink(conns, p)})`).join(", ")}`]),
   ];
   if (problems.length) throw new Error(`gateway: ${problems.join("; ")}. Then restart the service.`);
   return { github: github!, models };
