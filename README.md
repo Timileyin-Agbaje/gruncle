@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.svg" width="120" alt="Gruncle"></p>
+
 # Gruncle
 
 A code reviewer who acts like a grumpy American great-uncle: one comment per PR, real bugs only, an itemized invoice, and a long memory for repeat offenses.

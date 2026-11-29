@@ -51,6 +51,13 @@ export function billFromComment(body: string): BillItem[] {
   }
 }
 
+/**
+ * The icon in the comment's title, from the main branch, so every install (adopters' too) shows the
+ * same one. align="top" sits it level with the title text: GitHub keeps legacy align but strips CSS.
+ */
+export const ICON_URL = "https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/docs/icon.png";
+const ICON = `<img src="${ICON_URL}" width="28" height="28" alt="" align="top">`;
+
 const SEVERITY_MARK: Record<Severity, string> = { critical: "🔴", major: "🟠", minor: "🟡" };
 const PAID_MARK = "✅";
 const REPEAT_TAG = "<sup>repeat</sup>";
@@ -161,7 +168,7 @@ export function formatComment(r: Review, ctx: FormatContext = {}): string {
 
   // 1. Header, commit line, verdict, what the PR does.
   const score = roadworthiness(r);
-  out.push(`## Gruncle's Invoice — Roadworthiness: ${score}/5 ${gauge(score)}`, "");
+  out.push(`## ${ICON} Gruncle's Invoice — Roadworthiness: ${score}/5 ${gauge(score)}`, "");
   if (head) {
     const short = (sha: string) => `\`${sha.slice(0, 7)}\``;
     out.push(
