@@ -25,10 +25,27 @@ const MAX_TOKENS = 16_000;
 const ANTHROPIC_DEFAULT = "claude-sonnet-5-5";
 
 /**
- * Coding models to prefer on Ollama, strongest first; the first one the account has wins. Matched
- * against model names like "qwen3-coder:480b-cloud".
+ * Model families to prefer on Ollama, strongest for code first: code-tuned flagships, then general
+ * flagships, then smaller fallbacks. The first family the account has wins; pickOllamaCoder picks
+ * within it. Matched against names like "qwen3-coder:480b-cloud" or "kimi-k2.7-code".
  */
-const OLLAMA_PREFERENCE = [/qwen3-coder/i, /deepseek-v3/i, /kimi-k2/i, /devstral/i, /gpt-oss:120b/i, /glm-4/i, /qwen2\.5-coder/i, /codestral/i, /gpt-oss/i, /coder/i];
+const OLLAMA_PREFERENCE = [
+  /^qwen\d+(\.\d+)?-coder/i,
+  /^kimi-k\d+(\.\d+)?-code/i,
+  /^kimi-k\d/i,
+  /^glm-\d/i,
+  /^deepseek-v\d/i,
+  /^minimax-m\d/i,
+  /^qwen\d/i,
+  /^devstral/i,
+  /^gpt-oss:120b/i,
+  /^mistral-large/i,
+  /^codestral/i,
+  /^gpt-oss/i,
+  /coder/i,
+];
+/** Cheaper, weaker variants: picked only when a family has nothing else. */
+const OLLAMA_LIGHT = /flash|mini|small|lite|nano|air/i;
 
 let cached: Promise<Model> | null = null;
 
@@ -97,13 +114,45 @@ export function pickOpenRouterSonnet(models: { id: string; created?: number }[])
     .sort((a, b) => Number(version(b.id)) - Number(version(a.id)) || (b.created ?? 0) - (a.created ?? 0))[0]?.id;
 }
 
-/** The strongest coding model on the account, by OLLAMA_PREFERENCE. */
-export function pickOllamaCoder(models: { id: string }[]): string | undefined {
+/**
+ * The strongest coding model on the account: the first OLLAMA_PREFERENCE family it has, then within
+ * it full models over light ones, the highest version (kimi-k3.1 over kimi-k3 over kimi-k2.6), the
+ * newest, and the name as the last tie-break. Ollama lists models in a different order on each call,
+ * so nothing here depends on list order.
+ */
+export function pickOllamaCoder(models: { id: string; created?: number }[]): string | undefined {
+  const version = (id: string) => (id.split(":")[0].match(/\d+/g) ?? []).map(Number);
+  const byVersion = (a: number[], b: number[]) => {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? -1) !== (b[i] ?? -1)) return (b[i] ?? -1) - (a[i] ?? -1);
+    return 0;
+  };
   for (const re of OLLAMA_PREFERENCE) {
-    const hit = models.find((m) => re.test(m.id));
-    if (hit) return hit.id;
+    const family = models.filter((m) => re.test(m.id));
+    if (!family.length) continue;
+    return family.sort(
+      (a, b) =>
+        Number(OLLAMA_LIGHT.test(a.id)) - Number(OLLAMA_LIGHT.test(b.id)) ||
+        byVersion(version(a.id), version(b.id)) ||
+        (b.created ?? 0) - (a.created ?? 0) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    )[0].id;
   }
   return undefined;
+}
+
+/**
+ * A failed model call as an Error, with a plain explanation for the failures that need the account
+ * owner rather than a retry: no credits (402), and a refused call (401, 403).
+ */
+function callFailed(provider: ModelProvider, status: number, text: string): Error {
+  const said = text.slice(0, 300);
+  const where = provider === "ollama" ? " (ollama.com/plans)" : provider === "openai" ? " (platform.openai.com billing)" : provider === "anthropic" ? " (console.anthropic.com billing)" : "";
+  const fix = `connect another model provider and set REVIEW_PROVIDER in ~/gruncle/.env, then gruncle update`;
+  if (status === 402)
+    return new Error(`model call failed 402: the ${provider} account has no usage credits or plan. Add credits${where}, or ${fix}. ${provider} said: ${said}`);
+  if (status === 401 || status === 403)
+    return new Error(`model call failed ${status}: the ${provider} connector refused the call. Check or reconnect it at sprites.dev (Account → Connectors), or ${fix}. ${provider} said: ${said}`);
+  return new Error(`model call failed ${status}: ${text.slice(0, 500)}`);
 }
 
 // ---------------------------------------------------------------- Anthropic Messages
@@ -125,7 +174,7 @@ function anthropic(base: string, modelId: string, chosenBy: string): Model {
           messages: [{ role: "user", content: user }],
         }),
       });
-      if (!res.ok) throw new Error(`model call failed ${res.status}: ${(await res.text()).slice(0, 500)}`);
+      if (!res.ok) throw callFailed("anthropic", res.status, await res.text());
       const msg = (await res.json()) as {
         stop_reason: string;
         content: { type: string; text?: string }[];
@@ -217,7 +266,7 @@ function openAICompatible(provider: ModelProvider, api: OpenAIApi, modelId: stri
             console.warn(`model: ${provider} rejected ${mode} (${res.status}); trying a weaker JSON mode`);
             continue;
           }
-          throw new Error(`model call failed ${res.status}: ${text.slice(0, 500)}`);
+          throw callFailed(provider, res.status, text);
         }
         if (schema) jsonModes.set(url, mode);
         const body = (await res.json()) as {

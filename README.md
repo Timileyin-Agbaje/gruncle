@@ -41,7 +41,7 @@ Run inside the Sprite (`sprite exec -- gruncle …`, or a `sprite console`).
 | `gruncle status` | Service, model, watched repos, recent reviews with scores and tokens, live Sprite holds |
 | `gruncle review <owner/repo#N>` | Dry run: prints the comment it would post; `--post` posts it |
 | `gruncle ledger <owner/repo>` / `gruncle forgive <owner/repo>` | Show / clear a repo's grudges |
-| `gruncle doctor` | Connectors, service, public URL, and each watched repo's latest webhook deliveries, with what any failure means |
+| `gruncle doctor` | Connectors, one tiny model call, service, public URL, and each watched repo's latest webhook deliveries, with what any failure means |
 | `gruncle update` | Pulls the latest Gruncle and restarts the service |
 
 ## Model providers
@@ -53,9 +53,13 @@ provider in `gateway_base_url`, in this order:
 |---|---|---|---|
 | `anthropic` | Anthropic Messages, JSON schema enforced by the API | `claude-sonnet-5-5` | ✓ live: this repo's own reviews and tests |
 | `openai` | OpenAI chat completions, structured outputs (`json_schema`) | newest flagship GPT in the account's live model list, preferring ones with structured outputs | not yet against the live API (against a fake API that behaves like it) |
-| `ollama` | OpenAI-compatible chat completions | strongest coding model in the account's list (qwen3-coder, deepseek-v3, kimi-k2, …) | not yet against the live API (against a fake API) |
+| `ollama` | OpenAI-compatible chat completions | strongest coding model in the account's list: code-tuned flagships first (qwen-coder, kimi-code), then kimi, glm, deepseek, …; within a family the full model at the highest version | not yet against the live API (against a fake API) |
 
 Reviewing with a different model family than the one that wrote the code catches different mistakes.
+
+Ollama's hosted models need usage credits or a plan on the Ollama account
+([ollama.com/plans](https://ollama.com/plans)). Without them the connector still lists models but every
+call returns 402; Gruncle reports that plainly in the log and in `gruncle doctor`.
 
 `REVIEW_PROVIDER` picks a provider when several are connected; `REVIEW_MODEL` overrides the model
 (both in `~/gruncle/.env`, then `gruncle update`). The startup log and `gruncle status` say which is in
