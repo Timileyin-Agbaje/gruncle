@@ -5,7 +5,7 @@
 //   gruncle review <owner/repo#N> [--post]
 //   gruncle ledger <owner/repo>       grudges
 //   gruncle forgive <owner/repo>      clear grudges
-//   gruncle doctor                    connectors, service, public URL, webhook deliveries
+//   gruncle doctor                    connectors, a model call, service, public URL, webhook deliveries
 //   gruncle update                    pull and restart
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -237,6 +237,11 @@ async function doctor() {
       try {
         const m = await model();
         line(true, "Review model", `${m.provider} / ${m.model} (${m.chosenBy})`);
+        // A connector can list models and still refuse every call (no credits), so make one tiny call.
+        const t0 = Date.now();
+        const call = await m.complete("Reply with the single word: ok", "ok").catch((e: unknown) => e as Error);
+        if (call instanceof Error) line(false, "Model call", call.message);
+        else line(true, "Model call", `answered in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
       } catch (err) {
         line(false, "Review model", err instanceof Error ? err.message : String(err), "set REVIEW_MODEL in ~/gruncle/.env, then gruncle update");
       }
