@@ -10,29 +10,46 @@ A code reviewer who acts like a grumpy American great-uncle: one comment per PR,
 
 <sub>A real comment from [gruncle-test#44](https://github.com/Timileyin-Agbaje/gruncle-test/pull/44), after the off-by-one was fixed. More in the [showcase](https://github.com/Timileyin-Agbaje/gruncle-test#best-examples).</sub>
 
-## Adopt your own Gruncle in 3 commands
+## Adopt your own Gruncle
 
-You need a [Fly.io](https://fly.io) account with the `sprite` CLI, and two connectors on your account
-(sprites.dev → Connectors): **GitHub**, and one model provider: **Anthropic**, **OpenAI** or **Ollama**.
+From a fresh laptop to the first review in under 12 minutes, dashboard setup included.
+
+You need a [Fly.io](https://fly.io) account and two connectors on it, set up in the
+[Sprites dashboard](https://sprites.dev/account) under Connectors: **GitHub**, and one model connector:
+**Anthropic**, **OpenAI** or **Ollama**.
+
+Run these on your own machine, not inside the Sprite console:
 
 ```sh
-sprite create --skip-console gruncle && sprite use gruncle
-sprite config update --url-auth public
-sprite exec -- bash -c "curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash"
+# Install the Sprites CLI and log in
+curl -fsSL https://sprites.dev/install.sh | sh && sprite login
+
+# Create a Sprite for him and let GitHub reach it
+sprite create --skip-console gruncle
+sprite -s gruncle config update --url-auth public
+
+# Install Gruncle on it
+sprite exec -s gruncle -- bash -c "curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash"
 ```
 
-The install prints a ✓/✗ checklist with the exact fix for anything missing (a connector it can't find
-comes with its setup link). Then point him at a repo you own:
+If `sprite` is not found, open a new terminal or add `~/.local/bin` to your PATH.
+
+Every command names the Sprite with `-s gruncle`, so it works from any folder.
+
+The install prints a ✓/✗ checklist with the exact fix for anything missing: a connector it can't find
+comes with its setup link, and it makes one tiny call to the model, so a connector without credits shows
+up here and not on your first PR. Then point him at a repo you own:
 
 ```sh
-sprite exec -- gruncle watch <owner/repo>
+sprite exec -s gruncle -- gruncle watch <owner/repo>
 ```
 
 He reviews the repo's open PRs at once, and every new one within seconds of it opening.
 
 ## The `gruncle` command
 
-Run inside the Sprite (`sprite exec -- gruncle …`, or a `sprite console`).
+It runs on the Sprite: from your machine, `sprite exec -s gruncle -- gruncle …`; inside a `sprite console -s gruncle`, just `gruncle …`.
+Its hints print the from-your-machine form with your Sprite's name filled in.
 
 | Command | What it does |
 |---|---|
@@ -184,11 +201,11 @@ server listens before gateway discovery finishes, so a request that wakes the Sp
 ## Uninstall
 
 ```sh
-sprite exec -- gruncle unwatch --all     # removes the webhooks from your repos
-sprite destroy gruncle                   # deletes the Sprite and everything on it
+sprite exec -s gruncle -- gruncle unwatch --all   # removes the webhooks from your repos
+sprite destroy gruncle                             # deletes the Sprite and everything on it
 ```
 
-To keep the Sprite and remove only Gruncle: `gruncle unwatch --all`, then
+To keep the Sprite and remove only Gruncle, inside `sprite console -s gruncle`: `gruncle unwatch --all`, then
 `sprite-env services delete gruncle` and `rm -rf ~/gruncle ~/gruncle-data ~/.local/bin/gruncle`.
 
 ## Layout

@@ -220,41 +220,52 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 <div class="m-pad" style="max-width: 1180px; margin: 0 auto; padding: 96px 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 56px; align-items: start">
 <div style="display: flex; flex-direction: column; gap: 20px">
 <h2 style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(36px, 5vw, 56px); line-height: 1.05">Adopt your own Gruncle</h2>
-<p style="margin: 0; max-width: 42ch; color: #4A2E28">You need a Fly.io account with a GitHub connector and one model connector: Anthropic, OpenAI or Ollama. The installer checks both and tells you exactly what is missing.</p>
-<p style="margin: 0; max-width: 42ch; color: #4A2E28">A fresh Sprite gets to its first posted review in about 30 seconds.</p>
+<p style="margin: 0; max-width: 42ch; color: #4A2E28">You need a Fly.io account with a <a href="https://sprites.dev/account">GitHub connector</a> and one <a href="https://sprites.dev/account">model connector</a>: Anthropic, OpenAI or Ollama. Both are set up in the Sprites dashboard, under Connectors. The installer checks both and tells you exactly what is missing.</p>
+<p style="margin: 0; max-width: 42ch; color: #4A2E28">From a fresh laptop to the first review in under 12 minutes, dashboard setup included. A fresh Sprite gets to its first posted review in about 30 seconds.</p>
 </div>
 <div style="background: #1F1B16; color: #F4E4A1; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0">
 
+<p style="margin: 0; padding: 12px 12px 4px; color: #F4E4A1; font-weight: 600; font-size: 15px">Run these on your own machine, not inside the Sprite console.</p>
+
 <div class="m-step" style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
 <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
-<div style="font-size: 14px; color: #BFB38A">Create a Sprite and select it</div>
-<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite create gruncle &amp;&amp; sprite use gruncle</code>
+<div style="font-size: 14px; color: #BFB38A">Install the Sprites CLI and log in</div>
+<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">curl -fsSL https://sprites.dev/install.sh | sh &amp;&amp; sprite login</code>
+<div style="font-size: 13px; color: #BFB38A">If <code style="font-family: 'IBM Plex Mono', ui-monospace, monospace">sprite</code> is not found, open a new terminal or add <code style="font-family: 'IBM Plex Mono', ui-monospace, monospace">~/.local/bin</code> to your PATH.</div>
 </div>
-<button class="copy" type="button" data-copy="sprite create gruncle &amp;&amp; sprite use gruncle" aria-label="Copy command: Create a Sprite and select it" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
+<button class="copy" type="button" data-copy="curl -fsSL https://sprites.dev/install.sh | sh &amp;&amp; sprite login" aria-label="Copy command: Install the Sprites CLI and log in" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
+</div>
+
+<div class="m-step" style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 14px; color: #BFB38A">Create a Sprite</div>
+<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite create --skip-console gruncle</code>
+</div>
+<button class="copy" type="button" data-copy="sprite create --skip-console gruncle" aria-label="Copy command: Create a Sprite" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
 </div>
 
 <div class="m-step" style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
 <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
 <div style="font-size: 14px; color: #BFB38A">Let GitHub reach it</div>
-<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite config update --url-auth public</code>
+<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite -s gruncle config update --url-auth public</code>
 </div>
-<button class="copy" type="button" data-copy="sprite config update --url-auth public" aria-label="Copy command: Let GitHub reach it" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
+<button class="copy" type="button" data-copy="sprite -s gruncle config update --url-auth public" aria-label="Copy command: Let GitHub reach it" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
 </div>
 
 <div class="m-step" style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
 <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
 <div style="font-size: 14px; color: #BFB38A">Install Gruncle on the Sprite</div>
-<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite exec -- bash -c &quot;curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash&quot;</code>
+<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite exec -s gruncle -- bash -c &quot;curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash&quot;</code>
 </div>
-<button class="copy" type="button" data-copy="sprite exec -- bash -c &quot;curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash&quot;" aria-label="Copy command: Install Gruncle on the Sprite" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
+<button class="copy" type="button" data-copy="sprite exec -s gruncle -- bash -c &quot;curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash&quot;" aria-label="Copy command: Install Gruncle on the Sprite" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
 </div>
 
 <div class="m-step" style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px; border-radius: 10px">
 <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
 <div style="font-size: 14px; color: #BFB38A">Point him at a repo</div>
-<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite exec -- gruncle watch you/your-repo</code>
+<code class="m-code" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 15px; color: #FCFBF7; overflow-wrap: anywhere">sprite exec -s gruncle -- gruncle watch you/your-repo</code>
 </div>
-<button class="copy" type="button" data-copy="sprite exec -- gruncle watch you/your-repo" aria-label="Copy command: Point him at a repo" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
+<button class="copy" type="button" data-copy="sprite exec -s gruncle -- gruncle watch you/your-repo" aria-label="Copy command: Point him at a repo" style="flex-shrink: 0; min-width: 84px; min-height: 44px; border: 1.5px solid #5A5244; border-radius: 10px; background: #2A251E; color: #F4E4A1; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer">Copy</button>
 </div>
 
 <p style="margin: 0; padding: 14px 12px 10px; border-top: 1px dashed #5A5244; color: #BFB38A; font-size: 15px">Then open a pull request. He takes it from there.</p>
@@ -265,7 +276,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #B4322A;outline-offset:3p
 <section class="m-pad" style="max-width: 1180px; margin: 0 auto; padding: 96px 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 56px; align-items: start">
 <div style="display: flex; flex-direction: column; gap: 20px">
 <h2 style="margin: 0; font-family: 'Alfa Slab One', Georgia, serif; font-weight: 400; font-size: clamp(36px, 5vw, 56px); line-height: 1.05">The gruncle command</h2>
-<p style="margin: 0; max-width: 40ch; color: #4E4427">Run it on the Sprite with <code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 16px; white-space: nowrap">sprite exec -- gruncle</code>. Plain output first, personality on the first and last line only.</p>
+<p style="margin: 0; max-width: 40ch; color: #4E4427">Run it on the Sprite with <code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 16px; white-space: nowrap">sprite exec -s gruncle -- gruncle</code>. Plain output first, personality on the first and last line only.</p>
 </div>
 <div style="display: flex; flex-direction: column">
 <div class="m-cmd" style="display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 2px solid #1F1B16"><code style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600">watch &lt;repo&gt;</code><span>Add the webhook and review open pull requests now</span></div>
