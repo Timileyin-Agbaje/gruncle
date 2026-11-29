@@ -145,14 +145,55 @@ export function pickOllamaCoder(models: { id: string; created?: number }[]): str
  * owner rather than a retry: no credits (402), and a refused call (401, 403).
  */
 function callFailed(provider: ModelProvider, status: number, text: string): Error {
-  const said = text.slice(0, 300);
+  const said = text.slice(0, 300).trim();
   const where = provider === "ollama" ? " (ollama.com/plans)" : provider === "openai" ? " (platform.openai.com billing)" : provider === "anthropic" ? " (console.anthropic.com billing)" : "";
-  const fix = `connect another model provider and set REVIEW_PROVIDER in ~/gruncle/.env, then gruncle update`;
   if (status === 402)
-    return new Error(`model call failed 402: the ${provider} account has no usage credits or plan. Add credits${where}, or ${fix}. ${provider} said: ${said}`);
+    return new Error(`model call failed 402: the ${provider} account has no usage credits or plan; add credits${where} or use another model connector. ${provider} said: ${said}`);
   if (status === 401 || status === 403)
-    return new Error(`model call failed ${status}: the ${provider} connector refused the call. Check or reconnect it at sprites.dev (Account → Connectors), or ${fix}. ${provider} said: ${said}`);
+    return new Error(`model call failed ${status}: the ${provider} connector refused the call; check or reconnect it at sprites.dev (Account → Connectors). ${provider} said: ${said}`);
   return new Error(`model call failed ${status}: ${text.slice(0, 500)}`);
+}
+
+export interface ModelCheck {
+  ok: boolean;
+  detail: string;
+  fix?: string;
+}
+
+/**
+ * One tiny call to the review model: a connector can list models and still refuse every call (no
+ * credits). On failure, the other connected model connectors are tried, and the fix names the first
+ * one that answers. `run` turns a command on the Sprite into the form the user types on their machine.
+ */
+export async function checkModel(run: (cmd: string) => string): Promise<ModelCheck> {
+  const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+  const ping = (m: Model) => m.complete("Reply with the single word: ok", "ok").then(() => null, message);
+  const restart = run("gruncle update");
+  let m: Model;
+  try {
+    m = await model();
+  } catch (err) {
+    return { ok: false, detail: message(err), fix: `set REVIEW_PROVIDER or REVIEW_MODEL in ~/gruncle/.env, then ${restart}` };
+  }
+  const label = `${m.provider} / ${m.model} (${m.chosenBy})`;
+  const t0 = Date.now();
+  const failed = await ping(m);
+  if (!failed) return { ok: true, detail: `${label}, answered in ${((Date.now() - t0) / 1000).toFixed(1)}s` };
+
+  const { models } = await gateway();
+  for (const p of MODEL_PROVIDERS) {
+    if (p === m.provider || !models[p]) continue;
+    const alt = await modelFor(p).catch(() => null);
+    if (!alt || (await ping(alt))) continue;
+    // .env is read top to bottom and the last value wins, so appending switches the provider.
+    const env = `echo REVIEW_PROVIDER=${p} >> ~/gruncle/.env${process.env.REVIEW_MODEL?.trim() ? " && echo REVIEW_MODEL= >> ~/gruncle/.env" : ""}`;
+    return { ok: false, detail: `${label}: ${failed}`, fix: `your ${p} connector works (${alt.model}). Switch to it: ${run(`bash -c "${env} && gruncle update"`)}` };
+  }
+  return {
+    ok: false,
+    detail: `${label}: ${failed}`,
+    fix: `fix the ${m.provider} account, or connect another model connector (sprites.dev → Account → Connectors), set REVIEW_PROVIDER in ~/gruncle/.env, then ${restart}`,
+  };
 }
 
 // ---------------------------------------------------------------- Anthropic Messages

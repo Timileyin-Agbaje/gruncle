@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Install Gruncle on this Sprite. Run inside the Sprite (sprite exec, or a console):
-#   curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash
+# Install Gruncle on a Sprite. From your own machine:
+#   sprite exec -s <sprite> -- bash -c "curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash"
+# (or run the curl line inside the Sprite). Hints it prints use the from-your-machine form.
 # Safe to re-run: it updates the code, keeps existing secrets, and restarts the service.
 # Env: GRUNCLE_REF (branch, default main), GRUNCLE_REPO (git URL), GRUNCLE_HOME (default ~/gruncle).
 set -uo pipefail
@@ -70,13 +71,20 @@ const link = (p) => account ? `https://sprites.dev/account/${account}/connect/${
 const models = ["anthropic", "openai", "ollama", "openrouter"].filter(has);
 console.log(JSON.stringify({ github: has("github"), models, links: { github: link("github"), anthropic: link("anthropic"), openai: link("openai"), ollama: link("ollama") } }));
 ' 2>>"$LOG")"
-field() { node -e 'const o=JSON.parse(process.argv[1]); const v=process.argv[2].split(".").reduce((a,k)=>a?.[k],o); console.log(Array.isArray(v)?v.join(", "):v ?? "")' "$CHECK" "$1"; }
+jget() { node -e 'const o=JSON.parse(process.argv[1] || "{}"); const v=process.argv[2].split(".").reduce((a,k)=>a?.[k],o); console.log(Array.isArray(v)?v.join(", "):v ?? "")' "$1" "$2" 2>>"$LOG"; }
+field() { jget "$CHECK" "$1"; }
 if [ -n "$(field error)" ]; then fail "Connectors: $(field error)" "gateway calls only work inside a Sprite; rerun there"; stop; fi
 conn_ok=1
 if [ "$(field github)" = "true" ]; then ok "GitHub connector"; else fail "GitHub connector: not set up" "connect GitHub at $(field links.github), then rerun"; conn_ok=0; fi
 if [ -n "$(field models)" ]; then ok "Model connector" "$(field models)"
 else fail "Model connector: none" "connect one of: Anthropic $(field links.anthropic) · OpenAI $(field links.openai) · Ollama $(field links.ollama); then rerun"; conn_ok=0; fi
 [ "$conn_ok" = 1 ] || stop
+
+# 5b. One tiny model call: a connector can list models and still refuse every call (no credits).
+MODEL="$("$HOME_DIR/node_modules/.bin/tsx" --env-file="$ENV_FILE" "$HOME_DIR/scripts/model-check.ts" "$SPRITE_NAME" 2>>"$LOG" | tail -1)"
+if [ "$(jget "$MODEL" ok)" = "true" ]; then ok "Model call" "$(jget "$MODEL" detail)"
+elif [ -n "$MODEL" ]; then fail "Model call: $(jget "$MODEL" detail)" "$(jget "$MODEL" fix)"
+else fail "Model call: the check itself failed" "see $LOG, then run the install again"; fi
 
 # 6. Service.
 if sprite-env services get gruncle >/dev/null 2>&1; then
@@ -90,7 +98,7 @@ for _ in $(seq 1 30); do curl -fs "http://localhost:$PORT/health" >/dev/null 2>&
 if [ "$healthy" = 1 ]; then
   ok "Service" "gruncle on :$PORT, $(grep -o 'model: .*' /.sprite/logs/services/gruncle.log 2>/dev/null | tail -1)"
 else
-  fail "Service: not answering /health" "read the last lines of /.sprite/logs/services/gruncle.log, fix, then: sprite-env services restart gruncle"
+  fail "Service: not answering /health" "read the log: sprite exec -s $SPRITE_NAME -- tail -n 30 /.sprite/logs/services/gruncle.log; then: sprite exec -s $SPRITE_NAME -- gruncle update"
 fi
 
 # 7. The gruncle command.
@@ -107,7 +115,9 @@ else fail "Public URL: $SPRITE_URL answers $code (sign-in required)" "on your ma
 
 echo
 if [ "$FAILED" = 0 ]; then
-  echo "Next: gruncle watch <owner/repo>   (then: gruncle status, gruncle doctor)"
+  echo "Next, on your machine:"
+  echo "  sprite exec -s $SPRITE_NAME -- gruncle watch <owner/repo>"
+  echo "  ${D}then: sprite exec -s $SPRITE_NAME -- gruncle status   (or gruncle doctor)${N}"
   echo "${B}Alright, I'm on the porch. Send me your pull requests and don't make me come in there.${N}"
 else
   echo "Almost: fix the ✗ above, then run the install again."
