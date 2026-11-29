@@ -1,6 +1,7 @@
 // Ask the model for a review of a diff. JSON-only output (structured outputs), then validated here.
 import { readFileSync } from "node:fs";
 import { model, parseModelJson, type Model } from "./model.ts";
+import { logEvent } from "./store.ts";
 
 export const CATEGORIES = [
   "missing-await", "error-handling", "secrets", "null-access", "off-by-one", "injection", "other",
@@ -131,20 +132,38 @@ export async function review(input: ReviewInput): Promise<Review> {
     numberDiff(input.diff),
     "</diff>",
   ];
-  let c;
-  try {
-    c = await m.complete(SYSTEM, parts.join("\n"), { name: "gruncle_review", schema: SCHEMA });
-  } catch (err) {
-    throw new Error(`review: ${m.provider}/${m.model}: ${err instanceof Error ? err.message : err}`);
+  const user = parts.join("\n");
+  const label = `${m.provider}/${m.model}`;
+  const usage = { provider: m.provider, model: m.model, inputTokens: 0, outputTokens: 0 };
+
+  // A bill whose every line item lost its location (seen once on gruncle-test#79: all three findings
+  // came back without usable locations) points nowhere, so ask once more before posting it.
+  for (let attempt = 1; ; attempt++) {
+    let c;
+    try {
+      c = await m.complete(SYSTEM, user, { name: "gruncle_review", schema: SCHEMA });
+    } catch (err) {
+      throw new Error(`review: ${label}: ${err instanceof Error ? err.message : err}`);
+    }
+    usage.inputTokens += c.inputTokens;
+    usage.outputTokens += c.outputTokens;
+    let raw: unknown;
+    try {
+      raw = parseModelJson(c.text);
+    } catch {
+      throw new Error(`review: ${label} did not return JSON: ${c.text.slice(0, 200)}`);
+    }
+    const dropped: string[] = [];
+    const r = fillBill(mergeByCategory(validate(raw, dropped)));
+    if (dropped.length) await logEvent(`locations dropped (${label}, attempt ${attempt}): ${dropped.join("; ").slice(0, 1500)}`);
+    const nowhere = r.findings.length > 0 && r.findings.every((f) => f.locations.length === 0);
+    if (nowhere && attempt === 1) {
+      await logEvent(`no billed finding has a location (${label}); retrying the review once`);
+      continue;
+    }
+    if (nowhere) await logEvent(`no billed finding has a location after a retry (${label}); posting without locations`);
+    return { ...r, usage };
   }
-  let raw: unknown;
-  try {
-    raw = parseModelJson(c.text);
-  } catch {
-    throw new Error(`review: ${m.provider}/${m.model} did not return JSON: ${c.text.slice(0, 200)}`);
-  }
-  const usage = { provider: m.provider, model: m.model, inputTokens: c.inputTokens, outputTokens: c.outputTokens };
-  return { ...fillBill(mergeByCategory(validate(raw))), usage };
 }
 
 /** Prefix each new-side line of a unified diff with its new-file line number. */
@@ -175,7 +194,8 @@ function cleanFix(v: unknown): string {
   return lines.length > MAX_FIX_LINES ? [...lines.slice(0, MAX_FIX_LINES), "// …"].join("\n") : lines.join("\n");
 }
 
-function validate(raw: unknown): Draft {
+/** Shape-check the model's JSON. Locations that can't be used are dropped and described in `dropped`. */
+function validate(raw: unknown, dropped: string[] = []): Draft {
   const fail = (why: string): never => {
     throw new Error(`review: bad shape: ${why}`);
   };
@@ -190,10 +210,15 @@ function validate(raw: unknown): Draft {
     if (!SEVERITIES.includes(o.severity as Severity)) fail(`findings[${i}].severity invalid: ${o.severity}`);
     if (!CATEGORIES.includes(o.category as Category)) fail(`findings[${i}].category invalid: ${o.category}`);
     // A bad or missing location is dropped, not fatal: one sloppy location must not lose the whole
-    // review (it did once: a finding came back with locations: []). The finding itself is kept.
+    // review (it did once: a finding came back with locations: []). The finding itself is kept, and
+    // what the model actually sent is reported, so the cause can be seen in events.log.
+    const what = String(o.category);
+    if (!Array.isArray(o.locations)) dropped.push(`${what}: locations=${JSON.stringify(o.locations) ?? "missing"}`);
+    else if (o.locations.length === 0) dropped.push(`${what}: locations=[]`);
     const locations = (Array.isArray(o.locations) ? (o.locations as unknown[]) : []).flatMap((l): Location[] => {
       const loc = (l ?? {}) as Record<string, unknown>;
       const ok = Number.isInteger(loc.line) && (loc.line as number) >= 0 && typeof loc.file === "string" && loc.file.trim();
+      if (!ok) dropped.push(`${what}: ${JSON.stringify(l)?.slice(0, 200)}`);
       return ok ? [{ file: (loc.file as string).trim(), line: loc.line as number }] : [];
     });
     return {
