@@ -1,4 +1,5 @@
-// The `gruncle` command. Runs inside the Sprite, next to the service.
+// The `gruncle` command. Runs inside the Sprite, next to the service; users reach it from their own machine
+// with `sprite exec -s <sprite> -- gruncle …`, so every hint it prints uses that form (run()).
 //   gruncle watch <owner/repo>        register the webhook, then review the repo's open PRs
 //   gruncle unwatch <owner/repo> | --all
 //   gruncle status                    service, model, watched repos, recent reviews, holds
@@ -14,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { CATEGORY_LABEL, roadworthiness, visibleLines } from "./format.ts";
 import { ADVERTISED_PROVIDERS, listConnections, MODEL_PROVIDERS, setupLink } from "./gateway.ts";
 import { getPr, githubApi, parsePrRef } from "./github.ts";
-import { model } from "./model.ts";
+import { checkModel, model } from "./model.ts";
 import { prepareReview } from "./pipeline.ts";
 import { DATA_DIR, forgive, getWatched, recentReviews, repoGrudges, setWatched, type Watched } from "./store.ts";
 
@@ -34,6 +35,17 @@ function sh(cmd: string, args: string[]): string {
 function spriteInfo(): { sprite_name: string; sprite_url: string } {
   return JSON.parse(sh("sprite-env", ["info"]));
 }
+let spriteName: string | undefined;
+function thisSprite(): string {
+  try {
+    spriteName ??= spriteInfo().sprite_name;
+  } catch {
+    spriteName = "<sprite>";
+  }
+  return spriteName;
+}
+/** A command on this Sprite, as the user types it on their own machine. */
+const run = (cmd: string) => `sprite exec -s ${thisSprite()} -- ${cmd}`;
 function serviceState(): { status: string; started_at?: string; error?: string } | null {
   try {
     return JSON.parse(sh("sprite-env", ["services", "get", SERVICE])).state;
@@ -93,11 +105,11 @@ async function watch(repo: string) {
     body: JSON.stringify({ repo }),
   }).catch((e) => e as Error);
   if (poll instanceof Error || !poll.ok) {
-    console.log(`${WARN} Couldn't reach the service to review open PRs (${poll instanceof Error ? poll.message : poll.status}); the catch-up will within a minute. Check: gruncle doctor`);
+    console.log(`${WARN} Couldn't reach the service to review open PRs (${poll instanceof Error ? poll.message : poll.status}); the catch-up will within a minute. Check: ${run("gruncle doctor")}`);
     return;
   }
   const queued = ((await poll.json()) as { queued: string[] }).queued;
-  console.log(queued.length ? `${OK} Reviewing ${queued.length} open PR(s): ${queued.join(", ")} (watch with: gruncle status)` : `${OK} No open PRs right now.`);
+  console.log(queued.length ? `${OK} Reviewing ${queued.length} open PR(s): ${queued.join(", ")} (watch with: ${run("gruncle status")})` : `${OK} No open PRs right now.`);
 }
 
 async function unwatch(repo: string) {
@@ -130,7 +142,7 @@ async function status() {
     console.log(`  Model     ${BAD} ${err instanceof Error ? err.message : err}`);
   }
   const watched = Object.entries(await getWatched());
-  console.log(`  Watching  ${watched.length ? watched.map(([r, w]) => `${r} ${dim(`(since ${ago(w.since)})`)}`).join(", ") : dim("nothing yet: gruncle watch <owner/repo>")}`);
+  console.log(`  Watching  ${watched.length ? watched.map(([r, w]) => `${r} ${dim(`(since ${ago(w.since)})`)}`).join(", ") : dim(`nothing yet: ${run("gruncle watch <owner/repo>")}`)}`);
   const holds = liveHolds();
   console.log(`  Holds     ${holds.length ? holds.map((t) => `${t.name} ${dim(`(expires ${t.expires_at})`)}`).join(", ") : "none"}`);
   try {
@@ -169,7 +181,7 @@ async function reviewCmd(ref: string | undefined, post: boolean) {
       const hit = (await recentReviews(20)).reverse().find((r) => r.pr === key && r.at >= since);
       if (hit) return console.log(`${OK} ${hit.status} · ${hit.score}/5 · ${hit.findings} found · $${hit.total} · ${hit.url ?? ""}`);
     }
-    console.log(`${WARN} No new comment after 3 minutes. If this commit was reviewed before, there's nothing new to post. Check: gruncle status`);
+    console.log(`${WARN} No new comment after 3 minutes. If this commit was reviewed before, there's nothing new to post. Check: ${run("gruncle status")}`);
     return;
   }
   const { headSha } = await getPr(pr);
@@ -205,13 +217,13 @@ async function forgiveCmd(repo: string) {
 // ---------------------------------------------------------------- doctor
 
 /** Plain explanation of a webhook delivery that didn't get a 2xx. */
-function explainDelivery(code: number, status: string): string {
+function explainDelivery(code: number, status: string, repo: string): string {
   if (/deadline exceeded|timed out|timeout/i.test(status))
     return "GitHub gave up after 10s: the Sprite was asleep and slow to wake, or its proxy held the request. Nothing to fix: the catch-up reviews the PR within a minute of the next wake.";
-  if (code === 401) return "Signature mismatch: the webhook's secret isn't this Sprite's WEBHOOK_SECRET. Fix: gruncle watch <repo> (resets the secret).";
-  if (code >= 300 && code < 400) return "Redirected to a sign-in page: the Sprite URL isn't public. Fix, on your machine: sprite config update --url-auth public";
-  if (code === 404) return "The URL answered 404: the webhook points somewhere Gruncle isn't listening. Fix: gruncle watch <repo> (re-points it).";
-  if (code === 502 || code === 503) return "The Sprite answered but the service didn't: it was down or restarting. Check: sprite-env services get gruncle, then gruncle update.";
+  if (code === 401) return `Signature mismatch: the webhook's secret isn't this Sprite's WEBHOOK_SECRET. Fix: ${run(`gruncle watch ${repo}`)} (resets the secret).`;
+  if (code >= 300 && code < 400) return `Redirected to a sign-in page: the Sprite URL isn't public. Fix: sprite -s ${thisSprite()} config update --url-auth public`;
+  if (code === 404) return `The URL answered 404: the webhook points somewhere Gruncle isn't listening. Fix: ${run(`gruncle watch ${repo}`)} (re-points it).`;
+  if (code === 502 || code === 503) return `The Sprite answered but the service didn't: it was down or restarting. Fix: ${run("gruncle update")}`;
   if (code === 0) return `No response at all (${status}). Is the URL right and the Sprite public?`;
   return status;
 }
@@ -235,15 +247,10 @@ async function doctor() {
     line(models.length > 0, "Model connector", models.join(", "), models.length ? "" : `set up one of: ${ADVERTISED_PROVIDERS.map((p) => setupLink(conns, p)).join("  ")}`);
     if (models.length) {
       try {
-        const m = await model();
-        line(true, "Review model", `${m.provider} / ${m.model} (${m.chosenBy})`);
-        // A connector can list models and still refuse every call (no credits), so make one tiny call.
-        const t0 = Date.now();
-        const call = await m.complete("Reply with the single word: ok", "ok").catch((e: unknown) => e as Error);
-        if (call instanceof Error) line(false, "Model call", call.message);
-        else line(true, "Model call", `answered in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+        const c = await checkModel(run);
+        line(c.ok, "Model call", c.detail, c.fix);
       } catch (err) {
-        line(false, "Review model", err instanceof Error ? err.message : String(err), "set REVIEW_MODEL in ~/gruncle/.env, then gruncle update");
+        line(false, "Model call", err instanceof Error ? err.message : String(err));
       }
     }
   } catch (err) {
@@ -253,7 +260,7 @@ async function doctor() {
   // Config and service.
   line(!!process.env.WEBHOOK_SECRET && !!process.env.POLL_SECRET, ".env secrets", "", "rerun install.sh (it creates them)");
   const svc = serviceState();
-  line(svc?.status === "running", "Service", svc ? `${svc.status}${svc.error ? ` (${svc.error})` : ""}` : "not created", svc ? "sprite-env services restart gruncle" : "rerun install.sh");
+  line(svc?.status === "running", "Service", svc ? `${svc.status}${svc.error ? ` (${svc.error})` : ""}` : "not created", svc ? run("gruncle update") : run(`bash -c "curl -fsSL https://raw.githubusercontent.com/Timileyin-Agbaje/gruncle/main/install.sh | bash"`));
   const local = await health(LOCAL);
   line(local.status === 200, "Local /health", String(local.status || local.note), local.status === 200 ? "" : "check the log: tail /.sprite/logs/services/gruncle.log");
   const pub = await health(sprite_url);
@@ -261,20 +268,20 @@ async function doctor() {
     pub.status === 200,
     "Public URL",
     `${sprite_url} → ${pub.status || pub.note}${pub.status >= 300 && pub.status < 400 ? " (sign-in page)" : ""}`,
-    pub.status === 200 ? "" : `on your machine: sprite config update --url-auth public${sprite_name ? ` (or sprite -s ${sprite_name} …)` : ""}`,
+    pub.status === 200 ? "" : `sprite -s ${sprite_name} config update --url-auth public`,
   );
 
   // Webhooks and their latest deliveries.
   const watched = Object.entries(await getWatched());
-  if (!watched.length) line("warn", "Watched repos", "none", "gruncle watch <owner/repo>");
+  if (!watched.length) line("warn", "Watched repos", "none", run("gruncle watch <owner/repo>"));
   for (const [repo, w] of watched as [string, Watched][]) {
     const hook = await githubApi<{ active: boolean; config: { url?: string } }>("GET", `/repos/${repo}/hooks/${w.hookId}`);
     if (hook.status !== 200) {
-      line(false, `Webhook on ${repo}`, `missing (${hook.status})`, `gruncle watch ${repo}`);
+      line(false, `Webhook on ${repo}`, `missing (${hook.status})`, run(`gruncle watch ${repo}`));
       continue;
     }
     const pointsHere = hook.data.config.url === `${sprite_url}/webhook`;
-    line(hook.data.active && pointsHere, `Webhook on ${repo}`, `${hook.data.active ? "active" : "inactive"} → ${hook.data.config.url}`, pointsHere && hook.data.active ? "" : `gruncle watch ${repo}`);
+    line(hook.data.active && pointsHere, `Webhook on ${repo}`, `${hook.data.active ? "active" : "inactive"} → ${hook.data.config.url}`, pointsHere && hook.data.active ? "" : run(`gruncle watch ${repo}`));
     const dels = await githubApi<{ delivered_at: string; event: string; action: string | null; status_code: number; status: string; duration: number }[]>(
       "GET",
       `/repos/${repo}/hooks/${w.hookId}/deliveries?per_page=5`,
@@ -282,7 +289,7 @@ async function doctor() {
     for (const d of Array.isArray(dels.data) ? dels.data : []) {
       const ok = d.status_code >= 200 && d.status_code < 300;
       console.log(`    ${ok ? OK : BAD} ${dim(ago(d.delivered_at).padEnd(8))} ${`${d.event}${d.action ? `.${d.action}` : ""}`.padEnd(26)} ${d.status_code || "—"} in ${d.duration.toFixed(2)}s`);
-      if (!ok) console.log(`        ${explainDelivery(d.status_code, d.status)}`);
+      if (!ok) console.log(`        ${explainDelivery(d.status_code, d.status, repo)}`);
     }
     if (Array.isArray(dels.data) && !dels.data.length) console.log(dim("    no deliveries yet"));
   }
