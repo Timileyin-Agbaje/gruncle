@@ -118,6 +118,10 @@ if [ "$FAILED" = 0 ]; then
   echo "Next, on your machine:"
   echo "  sprite exec -s $SPRITE_NAME -- gruncle watch <owner/repo>"
   echo "  ${D}then: sprite exec -s $SPRITE_NAME -- gruncle status   (or gruncle doctor)${N}"
+  echo
+  echo "Shortcut for your machine, so it's just: gruncle watch <owner/repo>"
+  echo "  alias gruncle='sprite exec -s $SPRITE_NAME -- gruncle'"
+  echo "  ${D}add that line to ~/.bashrc or ~/.zshrc to keep it${N}"
   echo "${B}Alright, I'm on the porch. Send me your pull requests and don't make me come in there.${N}"
 else
   echo "Almost: fix the ✗ above, then run the install again."
